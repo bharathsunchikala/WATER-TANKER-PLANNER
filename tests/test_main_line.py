@@ -8,6 +8,7 @@ from tests.histories import (
     SMALL_SUMP,
     after,
     arrived,
+    big_level,
     booked,
     changing_history,
     finished,
@@ -54,6 +55,11 @@ def test_row_2_water_finished():
 def test_row_2_water_finished_and_a_tanker_is_booked():
     line = line_at(11, demo(6, booked(8), finished(10)))
     assert (line.code, line.text) == ("finished", "Water finished. Tanker expected by 2:00 PM tomorrow")
+
+
+def test_row_2_a_tanker_that_should_be_here_by_now():
+    line = line_at(34, demo(6, booked(1), finished(20)))
+    assert line.text == "Water finished. The tanker was expected by 7:00 AM today"
 
 
 def test_row_2_water_that_has_finished_can_not_finish_first():
@@ -167,6 +173,12 @@ def test_f12_how_long_the_water_lasts_if_tap_water_comes_as_usual():
     # 80,000 usable litres, 12,000 a day used and 9,000 a day measured from the tap
     line = line_at(0, history_with_tap(7, 10_000), BIG_SUMP)
     assert "If tap water comes as usual, the water lasts about 26.7 days." in line.details
+
+
+def test_f12_never_say_about_0_days():
+    # The pump stops at 20,000 litres, and this is just above it
+    line = line_at(1, history_with_tap(7, 10_000) + [big_level(1, 20_050)], BIG_SUMP)
+    assert "0 days" not in words(line)
 
 
 def test_f12_more_than_a_month_is_not_counted_in_days():

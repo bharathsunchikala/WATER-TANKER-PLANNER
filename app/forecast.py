@@ -13,6 +13,7 @@ from statistics import quantiles
 INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
 
 LITRES_PER_CUBIC_FOOT = 28.3168
+ROUNDING = 1  # litre: decimals are never exact, so less than this means nothing
 
 ONE_DAY = timedelta(days=1)
 GOOD_TIME_NEEDED = timedelta(hours=18)  # F5: a day counts from this much good time
@@ -141,7 +142,7 @@ def is_good_gap(gap, sump):
         gap.length > timedelta(0)
         and not gap.tap_came
         and not gap.end.finished
-        and gap.used_litres >= 0
+        and gap.used_litres > -ROUNDING
         and tankers_fitted(gap, sump)
     )
 
@@ -152,7 +153,7 @@ def tankers_fitted(gap, sump):
     for tanker in gap.tankers:
         litres += tanker.litres
         used_so_far = gap.used_litres * ((tanker.time - gap.start.time) / gap.length)
-        if litres - used_so_far > sump.full_litres + 1:  # 1 litre, because decimals are rounded
+        if litres - used_so_far > sump.full_litres + ROUNDING:
             return False
     return True
 
@@ -179,7 +180,7 @@ def use_by_day(gaps, sump):
     return {
         day: litres[day] * (ONE_DAY / good_time[day])
         for day in good_time
-        if good_time[day] >= GOOD_TIME_NEEDED and litres[day] >= 1
+        if good_time[day] >= GOOD_TIME_NEEDED and litres[day] >= ROUNDING
     }
 
 
@@ -250,17 +251,18 @@ def why_ask_level(last, since_last, now):
 
 def level_now(last, tankers, sump, use_per_day, now):
     """F8: the last reading, minus the use since then, plus the tankers since then."""
-    litres, moment = last.litres, last.time
+    litres, moment = min(last.litres, sump.full_litres), last.time
     for tanker in tankers:
         litres = after_use(litres, use_per_day, tanker.time - moment, sump) + tanker.litres
         litres = min(litres, sump.full_litres)
         moment = tanker.time
-    return after_use(litres, use_per_day, now - moment, sump)
+    return max(after_use(litres, use_per_day, now - moment, sump), sump.pump_limit_litres)
 
 
 def after_use(litres, use_per_day, how_long, sump):
-    """F8: never below where the pump stops."""
-    return max(litres - use_per_day * (how_long / ONE_DAY), sump.pump_limit_litres)
+    """The pump can't use water below its limit, so a lower level stays as it is."""
+    lowest = min(litres, sump.pump_limit_litres)
+    return max(litres - use_per_day * (how_long / ONE_DAY), lowest)
 
 
 def match_deliveries(events):
@@ -292,8 +294,16 @@ def tanker_on_the_way(bookings, delay_hours, now):
     bookings = still_open(bookings, now)
     if not bookings:
         return None
-    expected = round_down(bookings[0] + timedelta(hours=delay_hours))
-    return Booking(expected, late=now >= expected + LATE_AFTER)
+    expected = bookings[0] + timedelta(hours=delay_hours)
+    return Booking(round_down(expected), late=now >= expected + LATE_AFTER)
+
+
+def water_may_finish_first(booking, run_out, now):
+    """F13: an overdue tanker may still need another 12 hours."""
+    if not booking or not run_out:
+        return False
+    tanker_comes = booking.expected if booking.expected > now else now + LATE_AFTER
+    return run_out.earliest < tanker_comes
 
 
 def round_down(moment):
@@ -338,7 +348,7 @@ def find_run_out(litres, sump, use, delay_hours, tap_per_day, now):
         book_now=book_by <= now,
         book_by_litres=min(book_by_litres, sump.full_litres),
         full_sump_hours=full_sump_hours,
-        small_sump=full_sump_hours < hours_needed,
+        small_sump=full_sump_hours <= hours_needed,
         tap_covers_use=tap_covers_use,
         days_with_tap=None if tap_per_day is None or tap_covers_use else usable / (use.typical - tap_per_day),
     )
@@ -382,7 +392,7 @@ def make_forecast(events, sump, now):
         delay_hours=delay_hours,
         deliveries=len(delays),
         booking=booking,
-        may_finish_first=bool(booking and run_out and run_out.earliest < booking.expected),
+        may_finish_first=water_may_finish_first(booking, run_out, now),
         litres=litres,
         use=use,
         run_out=run_out,

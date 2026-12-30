@@ -119,6 +119,11 @@ def test_f4_a_tanker_fits_once_enough_water_was_used():
     assert is_good_gap(only_gap(level(0, 5.4), arrived(20, 5_000), level(24, 4.4)), SMALL_SUMP)
 
 
+def test_f4_a_tiny_decimal_error_does_not_lose_a_gap_with_no_use():
+    # 1.3 feet plus 5,000 litres is exactly 4.3 feet, but decimals give a little less than 0
+    assert is_good_gap(only_gap(level(0, 1.3), arrived(1, 5_000), level(12, 4.3)), SMALL_SUMP)
+
+
 def test_f4_skip_two_readings_at_the_same_time():
     assert not is_good_gap(only_gap(level(0, 5), level(0, 4)), SMALL_SUMP)
 
@@ -252,6 +257,24 @@ def test_f8_never_above_full():
 def test_f8_never_below_where_the_pump_stops():
     history = steady_history(SMALL_SUMP, 5_000, 4_800)
     assert make_forecast(history, SMALL_SUMP, after(40)).litres == pytest.approx(1_000)
+
+
+def test_f8_a_reading_above_full_counts_as_full():
+    history = steady_history(SMALL_SUMP, 5_000, 4_800) + [level(1, 7)]
+    assert make_forecast(history, SMALL_SUMP, after(1)).litres == pytest.approx(10_000)
+
+
+def test_f8_a_tanker_after_a_reading_below_the_pump_limit_adds_only_its_own_litres():
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000) + [level(1, 0), arrived(1.5, 10_000), arrived(2, 10_000)]
+    # 0 + 10,000, then half an hour of use, then 10,000 more
+    assert make_forecast(history, DEMO_SUMP, after(2)).litres == pytest.approx(20_000 - 250)
+
+
+def test_f8_a_reading_below_the_pump_limit_is_shown_as_the_pump_limit():
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000) + [level(1, 0.5)]
+    forecast = make_forecast(history, DEMO_SUMP, after(2))
+    assert forecast.litres == pytest.approx(DEMO_SUMP.pump_limit_litres)
+    assert forecast.run_out.hours_left == 0
 
 
 def test_f8_a_tanker_after_the_water_finished_starts_from_where_the_pump_stops():
@@ -445,6 +468,21 @@ def test_f13_warn_if_the_water_may_finish_first():
     assert make_forecast(at_2_feet, DEMO_SUMP, after(2)).may_finish_first
 
 
+def test_f13_a_late_tanker_and_low_water_give_the_warning_too():
+    # Expected at hour 31. At hour 36 it has not come.
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30) + [booked(1)]
+    low, enough = history + [level(28, 2)], history + [level(28, 5)]
+    assert make_forecast(low, DEMO_SUMP, after(36)).may_finish_first
+    assert not make_forecast(enough, DEMO_SUMP, after(36)).may_finish_first
+
+
+def test_f13_late_is_counted_from_the_exact_time():
+    # Booked at 0:20, so expected at 0:20 two days later. The screen shows 0:00.
+    events = [booked(20 / 60)]
+    assert not make_forecast(events, SMALL_SUMP, after(48 + 12)).booking.late
+    assert make_forecast(events, SMALL_SUMP, after(48 + 12 + 20 / 60)).booking.late
+
+
 def test_f13_ask_if_the_tanker_came_when_it_is_12_hours_late():
     events = [booked(0)]
     assert not make_forecast(events, SMALL_SUMP, after(48 + 11.9)).booking.late
@@ -467,6 +505,13 @@ def test_f14_a_full_small_sump_can_still_mean_book_now():
     history = steady_history(SMALL_SUMP, 10_000, 5_000)
     run_out = make_forecast(history, SMALL_SUMP, after(0)).run_out
     assert run_out.hours_left == pytest.approx(43.2)
+    assert run_out.book_now
+    assert run_out.small_sump
+
+
+def test_f14_a_full_sump_that_lasts_just_as_long_as_needed_is_small_too():
+    # 9,000 usable litres at 3,600 a day last 60 hours: 48 for the tanker and 12 to be safe
+    run_out = make_forecast(steady_history(SMALL_SUMP, 10_000, 3_600), SMALL_SUMP, after(0)).run_out
     assert run_out.book_now
     assert run_out.small_sump
 

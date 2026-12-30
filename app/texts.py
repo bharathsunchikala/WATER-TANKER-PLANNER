@@ -9,6 +9,7 @@ TEXTS = {
     "new_level": "Please send a new level",
     "finished": "Water finished. Book now",
     "finished_booked": "Water finished. Tanker expected by {time}",
+    "finished_booked_past": "Water finished. The tanker was expected by {time}",
     "booked": "Tanker booked. Expected by {time}",
     "booked_past": "Tanker booked. It was expected by {time}",
     "not_enough": "Not enough data yet",

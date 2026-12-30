@@ -37,7 +37,8 @@ def why_a_new_level(forecast):
 def finished_text(forecast):
     if not forecast.booking:
         return say("finished")
-    return say("finished_booked", time=say_time(forecast.booking.expected, forecast.now))
+    key = "finished_booked" if forecast.booking.expected > forecast.now else "finished_booked_past"
+    return say(key, time=say_time(forecast.booking.expected, forecast.now))
 
 
 def booked_text(forecast):
@@ -77,7 +78,7 @@ def run_out_details(forecast):
         details.append(say("tap_covers"))
     elif run_out.days_with_tap and run_out.days_with_tap > 30:
         details.append(say("tap_month"))
-    elif run_out.days_with_tap:
+    elif run_out.days_with_tap and run_out.days_with_tap >= 0.1:
         details.append(say("tap_days", days=f"{run_out.days_with_tap:.1f}".removesuffix(".0")))
     return details
 
