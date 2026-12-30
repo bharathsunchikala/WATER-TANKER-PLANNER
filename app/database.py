@@ -1,12 +1,12 @@
 """Reads and writes the database, with plain SQL."""
 
 import secrets
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import class_row
+from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 
 from app.accuracy import SavedForecast
@@ -27,6 +27,12 @@ class Building:
     full_depth_ft: float
     pump_limit_share: float
     flats: int
+    board_price_5000: float
+    board_price_10000: float
+    private_price_5000: float | None
+    private_price_10000: float | None
+    login: str | None
+    password_hash: str | None = field(repr=False)
 
     @property
     def sump(self):
@@ -91,16 +97,71 @@ def all_buildings(db):
 def save_events(db, building_id, events):
     with db.cursor() as cursor:
         cursor.executemany(
-            "INSERT INTO events (building_id, kind, time, feet, litres) VALUES (%s, %s, %s, %s, %s)",
-            [(building_id, event.kind, event.time, event.feet, event.litres) for event in events],
+            "INSERT INTO events (building_id, kind, time, feet, litres, private) VALUES (%s, %s, %s, %s, %s, %s)",
+            [(building_id, event.kind, event.time, event.feet, event.litres, event.private) for event in events],
         )
 
 
 def load_events(db, building_id):
     """The events of one building, oldest first."""
     cursor = db.cursor(row_factory=class_row(Event))
-    query = "SELECT kind, time, feet, litres FROM events WHERE building_id = %s ORDER BY time, id"
+    query = "SELECT kind, time, feet, litres, private FROM events WHERE building_id = %s ORDER BY time, id"
     return cursor.execute(query, (building_id,)).fetchall()
+
+
+def load_history(db, building_id, most=500):
+    """The newest messages first, with their IDs, for the committee's page."""
+    query = """
+        SELECT id, kind, time, feet, litres, private FROM events
+        WHERE building_id = %s ORDER BY time DESC, id DESC LIMIT %s
+        """
+    return db.cursor(row_factory=dict_row).execute(query, (building_id, most)).fetchall()
+
+
+def set_private(db, building_id, event_id, private):
+    """C4: returns False when this is not a tanker of this building."""
+    query = "UPDATE events SET private = %s WHERE id = %s AND building_id = %s AND kind = 'arrived'"
+    return db.execute(query, (private, event_id, building_id)).rowcount == 1
+
+
+def set_prices(db, building_id, board_5000, board_10000, private_5000, private_10000):
+    db.execute(
+        """
+        UPDATE buildings SET board_price_5000 = %s, board_price_10000 = %s,
+            private_price_5000 = %s, private_price_10000 = %s WHERE id = %s
+        """,
+        (board_5000, board_10000, private_5000, private_10000, building_id),
+    )
+
+
+# Logins
+
+
+def set_login(db, building_id, login, password_hash):
+    """A new password also ends every old login."""
+    db.execute("UPDATE buildings SET login = %s, password_hash = %s WHERE id = %s", (login, password_hash, building_id))
+    db.execute("DELETE FROM sessions WHERE building_id = %s", (building_id,))
+
+
+def find_login(db, login):
+    cursor = db.cursor(row_factory=class_row(Building))
+    return cursor.execute("SELECT * FROM buildings WHERE login = %s", (login,)).fetchone()
+
+
+def start_session(db, building_id, token_hash, ends_at):
+    db.execute("DELETE FROM sessions WHERE ends_at < now()")
+    db.execute("INSERT INTO sessions VALUES (%s, %s, %s)", (token_hash, building_id, ends_at))
+
+
+def find_session(db, token_hash, now):
+    """The ID of the building that is logged in, or None."""
+    query = "SELECT building_id FROM sessions WHERE token_hash = %s AND ends_at > %s"
+    row = db.execute(query, (token_hash, now)).fetchone()
+    return row and row[0]
+
+
+def end_session(db, token_hash):
+    db.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
 
 
 # People

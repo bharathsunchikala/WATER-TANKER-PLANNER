@@ -16,8 +16,8 @@ ONE_HOUR = timedelta(hours=1)
 
 
 class Limits:
-    def __init__(self, ai_reads=AI_READS_A_DAY, ai_reads_for_all=AI_READS_A_DAY_FOR_ALL):
-        self.most_ai_reads, self.most_ai_reads_for_all = ai_reads, ai_reads_for_all
+    def __init__(self, messages=MESSAGES_AN_HOUR, ai_reads=AI_READS_A_DAY, ai_reads_for_all=AI_READS_A_DAY_FOR_ALL):
+        self.most_messages, self.most_ai_reads, self.most_ai_reads_for_all = messages, ai_reads, ai_reads_for_all
         self.lock = Lock()  # several requests can come at the same moment
         self.messages = defaultdict(list)  # visitor -> times of the messages in the last hour
         self.cleaned = None
@@ -28,7 +28,7 @@ class Limits:
         with self.lock:
             self.forget_old(now)
             recent = [time for time in self.messages[visitor] if now - time < ONE_HOUR]
-            allowed = len(recent) < MESSAGES_AN_HOUR
+            allowed = len(recent) < self.most_messages
             self.messages[visitor] = [*recent, now] if allowed else recent
             return allowed
 

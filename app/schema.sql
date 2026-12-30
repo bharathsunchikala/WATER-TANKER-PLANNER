@@ -8,7 +8,20 @@ CREATE TABLE IF NOT EXISTS buildings (
     full_litres double precision NOT NULL CHECK (full_litres BETWEEN 500 AND 1000000),
     full_depth_ft double precision NOT NULL CHECK (full_depth_ft BETWEEN 1 AND 50),
     pump_limit_share double precision NOT NULL DEFAULT 0.10 CHECK (pump_limit_share BETWEEN 0 AND 0.9),
-    flats integer NOT NULL CHECK (flats > 0)
+    flats integer NOT NULL CHECK (flats > 0),
+    board_price_5000 double precision NOT NULL DEFAULT 500, -- in rupees (C1)
+    board_price_10000 double precision NOT NULL DEFAULT 1000,
+    private_price_5000 double precision, -- empty until the committee types it (C2)
+    private_price_10000 double precision,
+    login text UNIQUE,
+    password_hash text -- never the password itself (S7)
+);
+
+-- Who is logged in. Only a hash of the cookie is kept, so a copy of the database opens nothing.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash text PRIMARY KEY,
+    building_id integer NOT NULL REFERENCES buildings ON DELETE CASCADE,
+    ends_at timestamptz NOT NULL
 );
 
 -- The confirmed messages. Levels are kept in feet, so a better measured sump size also corrects old levels.
@@ -19,6 +32,7 @@ CREATE TABLE IF NOT EXISTS events (
     time timestamptz NOT NULL,
     feet double precision,
     litres double precision,
+    private boolean NOT NULL DEFAULT false, -- a tanker that is not from the water board (C4)
     CHECK (CASE WHEN kind = 'level' THEN feet IS NOT NULL AND feet >= 0 ELSE feet IS NULL END),
     CHECK (CASE WHEN kind = 'arrived' THEN litres IS NOT NULL AND litres > 0 ELSE litres IS NULL END)
 );

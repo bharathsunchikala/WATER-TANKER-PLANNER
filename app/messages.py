@@ -50,6 +50,8 @@ FINISHED = [
     "అయిపోయాయి", "అయిపోయింది", "అయిపోయినాయి", "ఖాళీ", "खत्म", "ख़त्म", "खाली",
 ]  # fmt: skip
 
+PRIVATE = ["private", "praivet", "ప్రైవేట్", "ప్రైవేటు", "प्राइवेट", "निजी"]
+
 FEET = "feet|foot|ft|adugulu|adugula|adugu|అడుగులు|అడుగుల|అడుగు|ఫీట్లు|ఫీట్|ఫీట్ల|फीट|फ़ीट|फुट|फ़ुट|'"
 INCHES = 'inches|inch|angulalu|అంగుళాలు|అంగుళాల|ఇంచులు|इंच|"'
 THOUSAND = "k|thousand|velu|hazaar|hazar|వేలు|వేల|हजार|हज़ार"
@@ -72,6 +74,11 @@ def words_only(text):
 
 def has_any(words, phrases):
     return any(words_only(phrase) in words for phrase in phrases)
+
+
+def is_private(text):
+    """C4: a tanker comes from the water board unless the message says "private"."""
+    return has_any(words_only(text), PRIVATE)
 
 
 def read_message(text):

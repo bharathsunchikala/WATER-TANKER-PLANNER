@@ -71,6 +71,7 @@ class Event:
     time: datetime
     feet: float | None = None  # only for "level"
     litres: float | None = None  # only for "arrived"
+    private: bool = False  # only for "arrived": not from the water board (C4)
 
 
 @dataclass(frozen=True)

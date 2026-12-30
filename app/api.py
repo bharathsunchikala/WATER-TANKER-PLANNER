@@ -5,6 +5,7 @@ Start it with: uvicorn app.api:create_app --factory
 
 import json
 import os
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
@@ -16,6 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from app import database
+from app.accuracy import compare
+from app.admin import admin_pages
 from app.ai_reader import AiReader
 from app.conversation import Waiting, reply_to
 from app.demo import DEMO_SUMP, demo_events
@@ -54,6 +57,7 @@ class DemoEvent(BaseModel):
     time: AwareDatetime
     feet: Feet | None = None
     litres: Litres | None = None
+    private: bool = False
 
     @model_validator(mode="after")
     def has_its_number(self):
@@ -71,6 +75,7 @@ class DemoWaiting(BaseModel):
     feet: Feet | None = None
     litres: Litres | None = None
     question: Literal["confirm", "litres", "tap"] = "confirm"
+    private: bool = False
 
     @model_validator(mode="after")
     def has_its_number(self):
@@ -126,7 +131,7 @@ def create_app(settings=None, clock=utc_now, ask_ai=None, whatsapp=None, mail=No
     whatsapp = whatsapp or WhatsApp(settings.whatsapp_key, settings.whatsapp_phone_number_id)
     mail = mail or Mail(settings.mail_server, settings.mail_user, settings.mail_password, settings.mail_sender)
     limits = Limits()
-    whatsapp_limits = Limits(AI_READS_A_DAY_FOR_ALL, AI_READS_A_DAY_FOR_ALL)  # T5: WhatsApp has its own limit
+    whatsapp_limits = Limits(ai_reads=AI_READS_A_DAY_FOR_ALL)  # T5: WhatsApp has its own limit
     app = FastAPI(title="Water Tanker Planner", docs_url=None, redoc_url=None, openapi_url=None)
     if database_url:
         with database.connect(database_url) as db:
@@ -206,9 +211,33 @@ def create_app(settings=None, clock=utc_now, ask_ai=None, whatsapp=None, mail=No
             with database.connect(database_url) as db:
                 tell_owner_whatsapp_is_down(db, settings, mail, now)
 
+    @app.get("/api/accuracy")
+    def accuracy():
+        """A1: only real tanks, each with its label. The demo building is not in the database."""
+        if not database_url:
+            return {"tanks": []}
+        with database.connect(database_url) as db:
+            return {"tanks": [tank_accuracy(db, building) for building in database.all_buildings(db)]}
+
+    if database_url:
+        app.include_router(admin_pages(database_url, clock))
     if WEBSITE.exists():
         serve_website(app)
     return app
+
+
+def tank_accuracy(db, building):
+    """Section 8: the results for readings that came live, and for readings from paper (A8)."""
+    events = database.load_events(db, building.id)
+
+    def results(replayed):
+        forecasts = database.load_forecasts(db, building.id, replayed)
+        if replayed and not forecasts:
+            return None
+        found = [compare(forecasts, events, building.sump, hours) for hours in (24, 48)]
+        return [asdict(result) | {"verdict": result.verdict} for result in found]
+
+    return {"label": building.label, "live": results(replayed=False), "replayed": results(replayed=True)}
 
 
 def load_building(database_url, code):
@@ -220,10 +249,16 @@ def load_building(database_url, code):
 
 
 def serve_website(app):
-    """The built website. The residents' page is the same file, and it reads the code from its address."""
+    """The built website. Every page is the same file, and it reads from the address what to show."""
 
     @app.get("/building/{code}")
-    def building_page(code: str):
+    @app.get("/committee")
+    def private_page():
         return FileResponse(WEBSITE / "index.html", headers={"X-Robots-Tag": "noindex"})
+
+    @app.get("/accuracy")
+    @app.get("/tankers")
+    def public_page():
+        return FileResponse(WEBSITE / "index.html")
 
     app.mount("/", StaticFiles(directory=WEBSITE, html=True))

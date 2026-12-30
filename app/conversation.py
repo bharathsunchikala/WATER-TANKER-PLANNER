@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from app.forecast import ROUNDING, Event, find_gaps, in_time_order, make_forecast
 from app.main_line import main_line
-from app.messages import BIGGEST_TANKER, SMALLEST_TANKER, read_litres, read_message
+from app.messages import BIGGEST_TANKER, SMALLEST_TANKER, is_private, read_litres, read_message
 from app.texts import EXAMPLES, say, say_decimal, say_number
 
 WAITS_FOR = timedelta(hours=12)  # M3
@@ -24,6 +24,7 @@ class Waiting:
     feet: float | None = None
     litres: float | None = None
     question: str = "confirm"  # what we asked: "confirm", "litres" (M5) or "tap" (M7)
+    private: bool = False  # C4
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,8 @@ def reply_to(text, sent, waiting, events, sump, language, ask_ai):
     if waiting and sent - waiting.time > WAITS_FOR:
         waiting = None
     if waiting and waiting.question == "litres" and (litres := read_litres(text)):
-        return confirm(Waiting("arrived", waiting.time, litres=litres), language)
+        private = waiting.private or is_private(text)
+        return confirm(Waiting("arrived", waiting.time, litres=litres, private=private), language)
 
     meaning = read_message(text) or ask_ai(text)
     if not meaning:
@@ -53,8 +55,9 @@ def reply_to(text, sent, waiting, events, sump, language, ask_ai):
     if meaning.kind == "level" and not 0 <= meaning.feet <= sump.full_depth_ft:
         return Answer([say(language, "level_impossible", full=say_decimal(sump.full_depth_ft))])
     if meaning.kind == "arrived" and not SMALLEST_TANKER <= (meaning.litres or 0) <= BIGGEST_TANKER:
-        return ask_litres(Waiting("arrived", sent, question="litres"), language)
-    return confirm(Waiting(meaning.kind, sent, meaning.feet, meaning.litres), language)
+        return ask_litres(Waiting("arrived", sent, question="litres", private=is_private(text)), language)
+    private = meaning.kind == "arrived" and is_private(text)
+    return confirm(Waiting(meaning.kind, sent, meaning.feet, meaning.litres, private=private), language)
 
 
 def confirm(waiting, language):
@@ -64,7 +67,8 @@ def confirm(waiting, language):
         values["feet"] = say_decimal(waiting.feet)
     if waiting.kind == "arrived":
         values["litres"] = say_number(waiting.litres)
-    line = f"{say(language, 'heard_' + waiting.kind, **values)} {say(language, 'right')}"
+    key = "heard_private" if waiting.private else f"heard_{waiting.kind}"
+    line = f"{say(language, key, **values)} {say(language, 'right')}"
     return Answer([line], waiting, choices=choices_for(waiting, language))
 
 
@@ -86,7 +90,7 @@ def answer_to_yes(waiting, events, sump, now, language):
     if waiting.question == "litres":
         return ask_litres(waiting, language)
 
-    event = Event(waiting.kind, waiting.time, waiting.feet, waiting.litres)
+    event = Event(waiting.kind, waiting.time, waiting.feet, waiting.litres, waiting.private)
     saved = say(language, "saved")
     if waiting.kind == "level" and rose_for_no_known_reason(event, events, sump):
         question = Waiting("tap", waiting.time, question="tap")

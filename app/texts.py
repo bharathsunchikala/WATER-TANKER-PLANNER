@@ -163,6 +163,11 @@ TEXTS = {
         "te": "{litres} లీటర్ల ట్యాంకర్ వచ్చింది.",
         "hi": "{litres} लीटर का टैंकर आया।",
     },
+    "heard_private": {
+        "en": "A private tanker came with {litres} litres.",
+        "te": "{litres} లీటర్ల ప్రైవేట్ ట్యాంకర్ వచ్చింది.",
+        "hi": "{litres} लीटर का प्राइवेट टैंकर आया।",
+    },
     "heard_tap": {
         "en": "Municipal tap water came.",
         "te": "నల్లా నీళ్లు వచ్చాయి.",

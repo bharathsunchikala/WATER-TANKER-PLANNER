@@ -132,6 +132,28 @@ def test_m5_a_tanker_without_litres():
     assert chat.events == [Event("arrived", sent, litres=5_000)]
 
 
+def test_c4_a_private_tanker():
+    chat = Chat()
+    assert chat.send("private tanker vachindi 5000").lines == ["A private tanker came with 5,000 litres. Is that right?"]
+    chat.send("yes")
+    assert chat.events[0].private
+
+
+def test_c4_private_is_remembered_while_we_ask_for_the_litres():
+    chat = Chat()
+    chat.send("ప్రైవేట్ ట్యాంకర్ వచ్చింది")
+    chat.send("5000")
+    chat.send("yes")
+    assert (chat.events[0].litres, chat.events[0].private) == (5_000, True)
+
+
+def test_c4_without_the_word_it_is_a_water_board_tanker():
+    chat = Chat()
+    chat.send("tanker vachindi 5000")
+    chat.send("yes")
+    assert not chat.events[0].private
+
+
 def test_m5_yes_is_not_an_answer_to_how_many_litres():
     chat = Chat()
     chat.send("tanker vachindi")
@@ -268,7 +290,7 @@ def test_m9_an_unclear_message_does_not_lose_the_one_that_waits():
 def test_a_message_that_waits_is_a_plain_value():
     chat = Chat()
     chat.send("4 feet")
-    assert chat.waiting == Waiting("level", chat.now, feet=4, litres=None, question="confirm")
+    assert chat.waiting == Waiting("level", chat.now, feet=4, litres=None, question="confirm", private=False)
 
 
 def test_an_open_booking_is_answered_with_the_expected_time():
