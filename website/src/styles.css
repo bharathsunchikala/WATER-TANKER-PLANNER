@@ -1,0 +1,541 @@
+/* Fonts: Anek, drawn for Latin, Telugu and Hindi together. A script loads only when it is on the page. */
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20B9, U+2122, U+2212;
+}
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-telugu.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+C00-C7F;
+}
+@font-face {
+  font-family: Anek;
+  src: url("/fonts/anek-devanagari.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+900-97F;
+}
+
+:root {
+  --wall: #dfe9e7;
+  --paper: #f7fbfa;
+  --ink: #13262b;
+  --quiet: #46595d;
+  --earth: #43342e;
+  --boulder: #54443c;
+  --water: #1b8fa6;
+  --deep: #0b5468;
+  --tanker: #ffc424; /* only for "book" */
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--wall);
+  color: var(--ink);
+  font: 430 1.0625rem/1.5 Anek, system-ui, sans-serif;
+}
+
+#root {
+  overflow-x: clip; /* the earth is wider than the window */
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Top and bottom of the page */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.625rem 1rem 0;
+}
+
+.name {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.languages {
+  display: flex;
+  gap: 0.125rem;
+  margin-right: -0.5rem;
+}
+
+.languages button {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font-family: system-ui, sans-serif; /* so that two names don't load two big fonts */
+  font-size: 0.9375rem;
+}
+
+.languages button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.bottom {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.bottom p {
+  max-width: 65ch;
+  margin-bottom: 0.5rem;
+}
+
+.bottom a {
+  display: inline-block;
+  padding: 0.5rem 0;
+  color: var(--ink);
+}
+
+/* The question and the answer, above the ground */
+
+.above {
+  padding: 0.25rem 1rem 1.75rem;
+}
+
+h1 {
+  max-width: 34ch;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.answer {
+  width: fit-content;
+  margin: 0.375rem 0 0.25rem;
+  font-size: clamp(2.375rem, 11vw, 4.25rem);
+  font-stretch: 78%;
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+:lang(te) .answer,
+:lang(hi) .answer {
+  font-size: clamp(1.875rem, 8.5vw, 3.25rem);
+  line-height: 1.25;
+}
+
+/* Like the writing on a tanker: seen from far away */
+.act-now {
+  padding: 0.5rem 0.875rem 0.375rem;
+  margin-left: -0.375rem;
+  background: var(--tanker);
+}
+
+.label {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+/* Below the ground. The earth goes on to both edges of the window. */
+
+.earth {
+  position: relative;
+  display: flow-root;
+}
+
+.earth::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -100vmax;
+  background: var(--earth);
+}
+
+.sump {
+  display: block;
+  width: 100%;
+  margin-top: -5%; /* the pump stands on the ground: 18 of 360 */
+  overflow: visible;
+}
+
+.details {
+  padding: 1.5rem 1rem 0;
+  list-style: none;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.details li + li {
+  margin-top: 0.375rem;
+}
+
+.concrete {
+  fill: #b9c2c0;
+}
+.lid {
+  fill: #7d8886;
+}
+.air {
+  fill: var(--ink);
+}
+.boulders {
+  fill: var(--boulder);
+}
+.water-body {
+  fill: var(--water);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: transform 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.old .water-body {
+  opacity: 0.4;
+}
+.unreachable {
+  fill: var(--deep);
+  opacity: 0.75;
+}
+.moving {
+  transition: transform 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.pump {
+  fill: var(--deep);
+}
+.pipe {
+  stroke: #dbe3e1;
+  stroke-width: 6;
+}
+.pipe-end {
+  fill: #dbe3e1;
+}
+.sump text {
+  fill: #fff;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sump .level {
+  font-size: 28px;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+/* Telugu and Hindi letters reach higher and lower */
+:lang(te) .sump .level,
+:lang(hi) .sump .level {
+  font-size: 20px;
+}
+.sump .litres {
+  font-size: 14px;
+}
+.gauge rect {
+  fill: #fff;
+}
+.gauge .odd {
+  fill: #c9291c;
+}
+.gauge .even {
+  fill: var(--ink);
+}
+.sump .gauge text {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.book-line {
+  stroke: var(--tanker);
+  stroke-width: 2.5;
+}
+.book-flag {
+  display: inline-block;
+  padding: 0 7px;
+  background: var(--tanker);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+/* The chat box */
+
+.box {
+  position: relative; /* in front of the boulders */
+  padding: 0.875rem 1rem 1rem;
+  background: var(--paper);
+}
+
+.box-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+h2 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.box-top button {
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* On a phone, the last messages stay together with the drawing on one screen */
+.log {
+  max-height: 9.5rem;
+  overflow-y: auto;
+  padding: 0.125rem 0 0.75rem;
+}
+
+.message {
+  width: fit-content;
+  max-width: 85%;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.message.you {
+  margin-left: auto;
+  border-radius: 0.875rem 0.875rem 0 0.875rem;
+  background: var(--deep);
+  color: #fff;
+}
+
+.message.app {
+  border-radius: 0.875rem 0.875rem 0.875rem 0;
+  background: var(--wall);
+}
+
+.who {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.examples {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  gap: 0.5rem;
+  margin: 0 -1rem;
+  padding: 0 1rem 0.25rem;
+  overflow-x: auto;
+  scroll-padding: 1rem;
+  scroll-snap-type: x proximity;
+  list-style: none;
+}
+
+.examples li {
+  scroll-snap-align: start;
+}
+
+.examples button {
+  width: 100%;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--deep);
+  border-radius: 0.875rem 0.875rem 0 0.875rem;
+  background: none;
+  color: var(--deep);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.examples span {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 430;
+}
+
+.choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.choices button,
+form button,
+.notice button {
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--deep);
+  color: #fff;
+  font-weight: 650;
+}
+
+.choices button + button {
+  background: var(--wall);
+  color: var(--ink);
+}
+
+.examples button:hover:enabled {
+  background: var(--wall);
+}
+
+form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border: 1.5px solid var(--quiet);
+  border-radius: 0.25rem;
+  background: #fff;
+  font-size: 1.0625rem;
+}
+
+input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+form button:disabled {
+  background: var(--quiet);
+}
+
+/* How it works */
+
+.how {
+  padding: 2rem 1rem 0;
+}
+
+.how ol {
+  max-width: 60ch;
+  margin-top: 0.75rem;
+  padding-left: 1.5rem;
+}
+
+.how li {
+  margin-bottom: 0.625rem;
+  padding-left: 0.25rem;
+}
+
+.how li::marker {
+  font-weight: 700;
+}
+
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  min-height: 60vh;
+  align-content: center;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem;
+  font-size: 1.25rem;
+}
+
+/* A wide window: the drawing on the left, the chat box on the right */
+
+@media (min-width: 60rem) {
+  .page {
+    display: grid;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+  .page .above,
+  .page .details {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .with-box {
+    grid-template: "above above" auto "earth box" auto "details box" 1fr "how how" auto / minmax(0, 1fr) 25rem;
+    column-gap: 3rem;
+  }
+  .with-box .above {
+    grid-area: above;
+  }
+  .with-box .earth {
+    grid-area: earth;
+  }
+  .with-box .details {
+    grid-area: details;
+  }
+  .with-box .box {
+    grid-area: box;
+    align-self: start;
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+  }
+  .with-box .how {
+    grid-area: how;
+    padding-left: 0;
+  }
+  .log {
+    max-height: 18rem;
+  }
+  .examples {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .page:not(.with-box) {
+    max-width: 44rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-body,
+  .moving {
+    transition: none;
+  }
+}
