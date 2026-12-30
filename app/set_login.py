@@ -1,6 +1,6 @@
 """Sets the login of one building (SPEC.md, S7). The code is the last part of the residents' private link.
 
-Example: python -m app.set_login qwx74Pmsgbs8LgRfB-bHYw our-house
+Example: python -m app.set_login 5f3c0e9a1b7d4e2f8a6c0b9d3e1f7a42 our-house
 """
 
 import argparse

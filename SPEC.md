@@ -58,7 +58,7 @@ The demo history covers the last 14 days and always ends at the present time, so
 | `neellu ayipoyayi` | Water finished | Level: where the pump stops |
 
 - **M2. Languages.** Telugu, Hindi, English or a mix, in English letters or in the language's own script.
-- **M3. Save only after "yes".** The reply says what the app understood. "yes", "ok", "avunu" and "haan" save it. "no", "kaadu" and "nahi" drop it. Only one message waits at a time, and a newer one replaces it. With no answer in 12 hours, it is dropped. The saved time is when the message was sent, not when "yes" came. "no, 5 feet" corrects the level that waits. Something that was denied is never saved.
+- **M3. Save only after "yes".** The reply says what the app understood. "yes", "ok", "avunu" and "haan" save it. "no", "kaadu" and "nahi" drop it. Only one message waits at a time, and a newer one replaces it. With no answer in 12 hours, it is dropped. The saved time is when the message was sent, not when "yes" came. "no, 5 feet" corrects the level that waits. Something that was denied is never saved. A message that arrives late, after a newer one, does not answer or replace the newer one.
 - **M4. Levels.** Accept `4 feet`, `4.5 feet` and `4 feet 6 inches`. A level below 0 or above the full depth is not saved. The app asks again.
 - **M5. Missing numbers.** "Tanker arrived" without litres: ask "5,000 or 10,000 litres?". If the litres can't fit in the sump, or tap water came and no level was sent, ask for the level now.
 - **M6. Tap water needs two readings.** The watchman sends the level just before and just after. The difference is the tap water in litres. It is known only if the two readings are at most 4 hours apart. Otherwise the quantity is unknown.
@@ -143,7 +143,7 @@ Use the first line in this table that is true.
 - **A5.** Add known water that came in between (tankers, measured tap water) to both predictions. If unknown water came in, leave that comparison out, and show how many were left out.
 - **A6.** For 24 and 48 hours, show the number of comparisons, the average error in litres and as a share of the sump for both, and how often Water Tanker Planner was closer.
 - **A7.** With fewer than 10 comparisons, say "too early to judge". If the baseline does better, say so.
-- **A8.** Readings noted on paper before the app was live can be loaded later. The app replays them in order, and each forecast may use only readings from before its own time. The page labels these results "replayed".
+- **A8.** Readings noted on paper before the app was live can be loaded later. The app replays them in order, and each forecast may use only readings from before its own time. The page labels these results "replayed". Only the readings from the file get a replayed forecast.
 
 ## 9. Cost
 
@@ -170,9 +170,9 @@ Use the first line in this table that is true.
 - **W1.** Use the WhatsApp Cloud API with Meta's free test number (up to 5 verified people). Don't rely on Telegram: India blocked it for a week in June 2026.
 - **W2.** Check Meta's signature on every incoming message. Ignore anyone who is not on the building's list.
 - **W3.** Recognise people by Meta's user ID. The phone number can be missing when someone uses a WhatsApp username. So the app never reads or stores a phone number: the committee adds a person and gets a join code, and the person sends `join` and the code once.
-- **W4.** Save each WhatsApp message ID once, so a message that arrives twice is not counted twice.
+- **W4.** Save each WhatsApp message ID once, so a message that arrives twice is not counted twice. The ID contains the sender's phone number in another writing, so save only a hash of it (a one-way code).
 - **W5.** WhatsApp allows free-form replies only within 24 hours of the person's last message. So booking alerts also go by email.
-- **W6.** Check once an hour. When the book-by time is 3 hours away or closer, send one alert. Send the next one only after a booking or a higher level, so nobody gets the same alert every hour.
+- **W6.** Check once an hour. When the book-by time is 3 hours away or closer, send one alert. Send the next one only after a booking or a higher level, so nobody gets the same alert every hour. Also send one when a booked tanker is 12 hours late, because until then the booking keeps the alerts quiet.
 - **W7.** The WhatsApp access key lasts 60 days. Send a reminder a week before it ends and again on the last day, and send an email if WhatsApp stops working, at most once a day.
 
 ## 12. Honesty, privacy and safety

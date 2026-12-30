@@ -28,7 +28,7 @@ class NewPerson(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=60)]
     role: Literal["watchman", "committee"]
     language: Literal["en", "te", "hi"]
-    email: Annotated[str, Field(max_length=200, pattern=r"^([^@\s]+@[^@\s]+\.[^@\s]+)?$")] = ""
+    email: Annotated[str, Field(max_length=200, pattern=r"^([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+)?$")] = ""
 
 
 class TankerChange(BaseModel):

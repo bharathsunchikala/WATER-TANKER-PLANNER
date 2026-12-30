@@ -53,9 +53,10 @@ CREATE TABLE IF NOT EXISTS people (
     last_message_at timestamptz -- free replies are allowed for 24 hours after this (W5)
 );
 
--- W4: a WhatsApp message that arrives twice is counted once
+-- W4: a WhatsApp message that arrives twice is counted once.
+-- Meta's IDs contain the phone number, so only a hash of the ID is kept.
 CREATE TABLE IF NOT EXISTS seen_messages (
-    id text PRIMARY KEY,
+    id_hash text PRIMARY KEY,
     seen_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -74,7 +75,8 @@ CREATE TABLE IF NOT EXISTS forecasts (
 CREATE TABLE IF NOT EXISTS alerts (
     building_id integer NOT NULL REFERENCES buildings ON DELETE CASCADE,
     time timestamptz NOT NULL,
-    litres double precision NOT NULL
+    litres double precision NOT NULL, -- the last reading at that time
+    settled boolean NOT NULL DEFAULT false -- true after a booking or enough water: the next alert can come
 );
 
 -- W7: emails to the owner that must not be sent again

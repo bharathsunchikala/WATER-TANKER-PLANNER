@@ -24,7 +24,7 @@ def test_a_building_and_its_sump(db):
 def test_the_link_code_is_long_and_random(db):
     codes = {add_building(db).code for _ in range(20)}
     assert len(codes) == 20
-    assert all(len(code) >= 16 for code in codes)
+    assert all(len(code) == 32 and code.isalnum() for code in codes)  # a "-" at the start would look like an option
 
 
 def test_an_unknown_code_finds_nothing(db):
@@ -75,6 +75,6 @@ def test_residents_see_the_main_screen_with_the_private_link(db):
 def test_the_command_adds_a_building(db, capsys, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", URL)
     db.commit()
-    setup_building.main(["--name", "Our house", "--litres", "10000", "--depth", "6", "--flats", "10"])
+    setup_building.main(["--name", "Our house", "--label", "real building", "--litres", "10000", "--depth", "6", "--flats", "10"])
     code = capsys.readouterr().out.split("/building/")[1].split()[0]
     assert database.find_building(db, code).name == "Our house"

@@ -54,6 +54,13 @@ def test_a_failure_does_not_crash_and_shows_no_address(caplog):
     assert "committee" not in caplog.text
 
 
+def test_a_strange_address_does_not_crash():
+    mail = Mail("mail.example.com", "user", "password", "alerts@example.com")
+    for address in ("=?utf-8?q?=0abcc?=@x.y", "a@b\nBcc: c@d.e", "a@x..y"):
+        assert not mail.send(address, "Hi", ["text"])
+    assert not any("message" in step[0] for log in PretendServer.sent for step in log)
+
+
 def test_without_settings_no_email_is_sent():
     assert not Mail("", "", "", "").send("committee@example.com", "Hi", ["text"])
     assert PretendServer.sent == []

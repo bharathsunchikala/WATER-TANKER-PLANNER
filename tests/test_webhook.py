@@ -122,6 +122,17 @@ def test_w7_the_owner_gets_one_email_a_day_when_whatsapp_stops_working(db, ravi,
 
 
 @needs_database
+def test_w7_the_owner_is_told_later_when_the_email_did_not_work(db, ravi, whatsapp, mail):
+    whatsapp.works = mail.works = False
+    web = make_web(whatsapp, mail)
+    post(web, text_message())
+    mail.works = True
+    post(web, text_message(id="wamid.2"))
+    post(web, text_message(id="wamid.3"))
+    assert len(mail.sent) == 2  # one that failed, one that worked, and then no more
+
+
+@needs_database
 def test_t5_whatsapp_has_its_own_limit_of_50_ai_reads(db, ravi, whatsapp, mail):
     asked = []
 

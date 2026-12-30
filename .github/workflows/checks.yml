@@ -44,7 +44,7 @@ jobs:
           curl --fail --silent http://localhost/ | grep "<title>Water Tanker Planner</title>"
           curl --fail --silent http://localhost/api/health | grep '"database":true'
           curl --fail --silent --json '{"text": "sump lo 4 feet neellu unnayi"}' http://localhost/api/try/message | grep "4 feet of water"
-          docker compose exec app python -m app.setup_building --name Test --litres 10000 --depth 6 --flats 10
+          docker compose exec app python -m app.setup_building --name Test --label "only a test" --litres 10000 --depth 6 --flats 10
       - if: failure()
         run: docker compose logs
 

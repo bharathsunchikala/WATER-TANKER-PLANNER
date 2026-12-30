@@ -1,5 +1,6 @@
 """Reads and writes the database, with plain SQL."""
 
+import hashlib
 import secrets
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -69,7 +70,7 @@ def create_tables(db):
 
 def add_building(db, name, label, full_litres, full_depth_ft, flats, pump_limit_share=0.10):
     """The code in the private link is random, so nobody can guess it."""
-    code = secrets.token_urlsafe(16)
+    code = secrets.token_hex(16)
     db.execute(
         """
         INSERT INTO buildings (code, name, label, full_litres, full_depth_ft, pump_limit_share, flats)
@@ -110,10 +111,12 @@ def load_events(db, building_id):
 
 
 def load_history(db, building_id, most=500):
-    """The newest messages first, with their IDs, for the committee's page."""
+    """The newest messages first, with their IDs, for the committee's page. Every tanker stays in the list (C4)."""
     query = """
-        SELECT id, kind, time, feet, litres, private FROM events
-        WHERE building_id = %s ORDER BY time DESC, id DESC LIMIT %s
+        SELECT id, kind, time, feet, litres, private FROM (
+            SELECT *, row_number() OVER (ORDER BY time DESC, id DESC) AS number FROM events WHERE building_id = %s
+        ) AS numbered
+        WHERE number <= %s OR kind = 'arrived' ORDER BY number
         """
     return db.cursor(row_factory=dict_row).execute(query, (building_id, most)).fetchall()
 
@@ -212,8 +215,9 @@ def delete_person(db, building_id, person_id):
 
 def is_new_message(db, message_id):
     """W4: True only the first time."""
-    query = "INSERT INTO seen_messages (id) VALUES (%s) ON CONFLICT DO NOTHING"
-    return db.execute(query, (message_id,)).rowcount == 1
+    id_hash = hashlib.sha256(message_id.encode()).hexdigest()
+    query = "INSERT INTO seen_messages (id_hash) VALUES (%s) ON CONFLICT DO NOTHING"
+    return db.execute(query, (id_hash,)).rowcount == 1
 
 
 def forget_old_messages(db):
@@ -242,15 +246,24 @@ def load_forecasts(db, building_id, replayed=False):
 
 
 def save_alert(db, building_id, alert):
-    db.execute("INSERT INTO alerts VALUES (%s, %s, %s)", (building_id, alert.time, alert.litres))
+    query = "INSERT INTO alerts (building_id, time, litres) VALUES (%s, %s, %s)"
+    db.execute(query, (building_id, alert.time, alert.litres))
+
+
+def settle_alerts(db, building_id):
+    db.execute("UPDATE alerts SET settled = true WHERE building_id = %s AND NOT settled", (building_id,))
 
 
 def last_alert(db, building_id):
     cursor = db.cursor(row_factory=class_row(LastAlert))
-    query = "SELECT time, litres FROM alerts WHERE building_id = %s ORDER BY time DESC LIMIT 1"
+    query = "SELECT time, litres, settled FROM alerts WHERE building_id = %s ORDER BY time DESC LIMIT 1"
     return cursor.execute(query, (building_id,)).fetchone()
 
 
-def is_new_notice(db, name):
-    """W7: True only the first time for this name."""
-    return db.execute("INSERT INTO notices VALUES (%s) ON CONFLICT DO NOTHING", (name,)).rowcount == 1
+def was_noticed(db, name):
+    """W7: did the owner get this email already?"""
+    return db.execute("SELECT 1 FROM notices WHERE name = %s", (name,)).fetchone() is not None
+
+
+def save_notice(db, name):
+    db.execute("INSERT INTO notices VALUES (%s) ON CONFLICT DO NOTHING", (name,))

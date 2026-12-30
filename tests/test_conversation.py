@@ -79,6 +79,16 @@ def test_m3_after_12_hours_the_message_is_dropped():
     assert (on_time.kinds(), too_late.kinds()) == (["level"], [])
 
 
+@pytest.mark.parametrize("late", ["yes", "no", "5 feet"])
+def test_m3_a_message_that_arrives_late_does_not_touch_a_newer_one(late):
+    chat = Chat()
+    chat.send("tanker vachindi 5000")
+    newer = chat.waiting
+    answer = reply_to(late, chat.now - timedelta(minutes=5), newer, [], SMALL_SUMP, "en", lambda text: None)
+    assert (answer.saved, answer.waiting) == ([], newer)
+    assert answer.lines == ["A tanker came with 5,000 litres. Is that right?"]
+
+
 def test_m3_yes_with_nothing_waiting_saves_nothing():
     answer = Chat().send("yes")
     assert answer.saved == []
@@ -145,6 +155,12 @@ def test_c4_private_is_remembered_while_we_ask_for_the_litres():
     chat.send("5000")
     chat.send("yes")
     assert (chat.events[0].litres, chat.events[0].private) == (5_000, True)
+
+
+def test_c4_private_can_come_with_a_correction():
+    chat = Chat()
+    chat.send("tanker vachindi 10000 litres")
+    assert chat.send("no, private 5000 litres").lines == ["A private tanker came with 5,000 litres. Is that right?"]
 
 
 def test_c4_without_the_word_it_is_a_water_board_tanker():

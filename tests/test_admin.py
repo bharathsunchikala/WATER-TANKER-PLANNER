@@ -121,6 +121,16 @@ def test_c4_a_tanker_can_be_marked_as_private(web):
 
 
 @needs_database
+def test_c4_old_tankers_stay_in_the_log(web, db, building):
+    database.save_events(db, building.id, [level(-n / 100, 3) for n in range(600)])
+    db.commit()
+    log_in(web)
+    history = web.get("/api/admin").json()["history"]
+    assert any(event["kind"] == "arrived" for event in history)
+    assert 500 <= len(history) < 600
+
+
+@needs_database
 def test_c4_only_tankers_of_this_building_can_change(web, db):
     other = add_building(db)
     database.save_events(db, other.id, [arrived(0, 5_000)])
@@ -166,7 +176,7 @@ def test_w3_the_committee_adds_people(web):
 
 
 @needs_database
-@pytest.mark.parametrize("bad", [{"name": ""}, {"role": "king"}, {"language": "fr"}, {"email": "no-at-sign"}, {"email": "a@b.c\nBcc: x@y.z"}])
+@pytest.mark.parametrize("bad", [{"name": ""}, {"role": "king"}, {"language": "fr"}, {"email": "no-at-sign"}, {"email": "a@b.c\nBcc: x@y.z"}, {"email": "a@x..y"}, {"email": "=?utf-8?q?=0abcc?=@x.y"}])
 def test_people_need_sensible_values(web, bad):
     log_in(web)
     person = {"name": "Ravi", "role": "committee", "language": "en", "email": "ravi@example.com"}

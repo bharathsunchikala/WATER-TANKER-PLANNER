@@ -16,6 +16,10 @@ from tests.histories import SMALL_SUMP, after, arrived, booked, level, steady_hi
 pytestmark = needs_database
 
 
+def load(db, building, tmp_path, lines):
+    readings.load_text(db, building, f"time,kind,feet,litres,private\n{lines}\n", after(24))
+
+
 @pytest.fixture
 def web(db):
     db.commit()
@@ -60,7 +64,7 @@ def test_h6_readings_go_out_and_come_back_the_same(db, tmp_path):
     database.save_events(db, first.id, events)
     file = tmp_path / "readings.csv"
     file.write_text(readings.export_text(db, first), encoding="utf-8")
-    readings.load_file(db, second, file)
+    readings.load_text(db, second, readings.decode(file.read_bytes()), after(3))
     assert database.load_events(db, second.id) == events
 
 
@@ -74,7 +78,7 @@ def test_a8_paper_readings_are_replayed_and_labelled(db, web, tmp_path):
         writer.writerow([event.time.strftime("%Y-%m-%d %H:%M"), event.kind, event.feet or "", event.litres or ""])
     file = tmp_path / "paper.csv"
     file.write_text(rows.getvalue(), encoding="utf-8")
-    readings.load_file(db, building, file)
+    readings.load_text(db, building, file.read_text(encoding="utf-8"), after(0))
     db.commit()
     assert database.load_forecasts(db, building.id) == []
     assert len(database.load_forecasts(db, building.id, replayed=True)) == 2  # from the 5th of 6 readings on
@@ -89,17 +93,48 @@ def test_a8_a_live_forecast_is_never_changed_by_a_paper_file(db, tmp_path):
     database.save_forecast(db, building.id, live)
     file = tmp_path / "paper.csv"
     file.write_text("time,kind,feet,litres\n" + "".join(f"2026-12-{day} 00:00,level,{6 - day * 0.2:.1f},\n" for day in range(10, 15)), encoding="utf-8")
-    readings.load_file(db, building, file)
+    readings.load_text(db, building, file.read_text(encoding="utf-8"), after(0))
     assert database.load_forecasts(db, building.id) == [live]
 
 
-@pytest.mark.parametrize("line", ["2026-12-14 00:00,level,,", "2026-12-14 00:00,party,,", "someday,level,4,", "2026-12-14 00:00,level,9,", "2026-12-14 00:00,arrived,,3"])
+def test_a8_only_readings_from_the_file_are_replayed(db, tmp_path):
+    building = add_building(db)
+    database.save_events(db, building.id, steady_history(SMALL_SUMP, 8_000, 2_000))
+    load(db, building, tmp_path, "2026-12-14 06:00,level,4.5,,")
+    assert [forecast.time for forecast in database.load_forecasts(db, building.id, replayed=True)] == [after(6)]
+
+
+def test_a8_a_tanker_that_was_marked_as_private_is_not_added_again(db, tmp_path):
+    building = add_building(db)
+    load(db, building, tmp_path, "2026-12-13 08:00,arrived,,5000,")
+    [tanker] = database.load_history(db, building.id)
+    database.set_private(db, building.id, tanker["id"], True)
+    load(db, building, tmp_path, "2026-12-13 08:00,arrived,,5000,\n2026-12-13 09:00,level,4,,")
+    assert [event.kind for event in database.load_events(db, building.id)] == ["arrived", "level"]
+
+
+@pytest.mark.parametrize(("word", "private"), [("yes", True), ("private", True), ("1", True), ("no", False), ("0", False), ("false", False), ("", False)])
+def test_c4_the_private_column(db, tmp_path, word, private):
+    building = add_building(db)
+    load(db, building, tmp_path, f"2026-12-13 08:00,arrived,,5000,{word}")
+    assert database.load_events(db, building.id)[0].private is private
+
+
+def test_h6_a_file_from_powershell_can_be_read(db, tmp_path):
+    building = add_building(db)
+    file = tmp_path / "windows.csv"
+    file.write_bytes("time,kind,feet,litres\r\n2026-12-13 08:00,level,4,\r\n".encode("utf-16"))
+    readings.load_text(db, building, readings.decode(file.read_bytes()), after(0))
+    assert len(database.load_events(db, building.id)) == 1
+
+
+@pytest.mark.parametrize("line", ["2036-12-14 00:00,level,4,", "0001-01-01 00:00,level,4,", "2026-12-13,level,4,", "2026-12-14 00:01,level,4,", "2026-12-13 08:00,arrived,,5000,maybe", "2026-12-14 00:00,level,,", "2026-12-14 00:00,party,,", "someday,level,4,", "2026-12-14 00:00,level,9,", "2026-12-14 00:00,arrived,,3"])
 def test_a8_a_wrong_line_stops_the_whole_file(db, tmp_path, line):
     building = add_building(db)
     file = tmp_path / "paper.csv"
     file.write_text(f"time,kind,feet,litres\n2026-12-13 00:00,level,4,\n{line}\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="line 3"):
-        readings.load_file(db, building, file)
+        readings.load_text(db, building, file.read_text(encoding="utf-8"), after(0))
     assert database.load_events(db, building.id) == []
 
 
@@ -107,6 +142,6 @@ def test_a8_loading_the_same_file_twice_adds_nothing(db, tmp_path):
     building = add_building(db)
     file = tmp_path / "paper.csv"
     file.write_text("time,kind,feet,litres\n2026-12-13 00:00,level,4,\n", encoding="utf-8")
-    readings.load_file(db, building, file)
-    readings.load_file(db, building, file)
+    readings.load_text(db, building, file.read_text(encoding="utf-8"), after(0))
+    readings.load_text(db, building, file.read_text(encoding="utf-8"), after(0))
     assert len(database.load_events(db, building.id)) == 1

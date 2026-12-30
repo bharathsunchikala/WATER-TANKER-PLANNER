@@ -251,13 +251,18 @@ def why_ask_level(last, since_last, now):
 
 
 def level_now(last, tankers, sump, use_per_day, now):
+    """F8: the water that is left, never shown below where the pump stops."""
+    return max(water_left(last, tankers, sump, use_per_day, now), sump.pump_limit_litres)
+
+
+def water_left(last, tankers, sump, use_per_day, now):
     """F8: the last reading, minus the use since then, plus the tankers since then."""
     litres, moment = min(last.litres, sump.full_litres), last.time
     for tanker in tankers:
         litres = after_use(litres, use_per_day, tanker.time - moment, sump) + tanker.litres
         litres = min(litres, sump.full_litres)
         moment = tanker.time
-    return max(after_use(litres, use_per_day, now - moment, sump), sump.pump_limit_litres)
+    return after_use(litres, use_per_day, now - moment, sump)
 
 
 def after_use(litres, use_per_day, how_long, sump):

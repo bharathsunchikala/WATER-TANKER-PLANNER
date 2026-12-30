@@ -16,15 +16,17 @@ class Mail:
         """Returns False when it did not work. The log never shows the address (S3)."""
         if not self.server:
             return False
-        message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = self.sender, to, subject
-        message.set_content("\n\n".join(lines))
         try:
+            message = EmailMessage()
+            message["From"], message["To"], message["Subject"] = self.sender, to, subject
+            message.set_content("\n\n".join(lines))
+            if [address.addr_spec for address in message["To"].addresses] != [to]:
+                raise ValueError("not an email address")
             with smtplib.SMTP(self.server, 587, timeout=15) as connection:
                 connection.starttls(context=ssl.create_default_context())
                 connection.login(self.user, self.password)
                 connection.send_message(message)
-        except (OSError, smtplib.SMTPException) as error:
+        except Exception as error:  # an alert to one person must not stop the others
             log.warning("An email could not be sent: %s", type(error).__name__)
             return False
         return True

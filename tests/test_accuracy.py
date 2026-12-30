@@ -3,7 +3,7 @@
 import pytest
 
 from app.accuracy import SavedForecast, compare, forecast_to_save, replay
-from tests.histories import BIG_SUMP, SMALL_SUMP, after, arrived, big_level, changing_history, level, tap
+from tests.histories import BIG_SUMP, SMALL_SUMP, after, arrived, big_level, changing_history, level, steady_history, tap
 
 
 def saved(hours, litres, typical=12_000, last_day=10_000):
@@ -89,6 +89,15 @@ def test_the_prediction_never_goes_below_where_the_pump_stops():
     result = compare([saved(0, 5_000, typical=8_000, last_day=4_000)], events, SMALL_SUMP, hours=24)
     assert (result.planner_error, result.baseline_error) == (pytest.approx(0), pytest.approx(0))
     assert result.planner_closer == 0  # a draw is not a win
+
+
+def test_a5_a_tanker_after_a_very_low_reading_adds_only_its_own_litres():
+    # 0 feet, although the pump stops at 1,000 litres. Then 5,000 litres, and exactly the typical use after that.
+    history = steady_history(SMALL_SUMP, 5_000, 2_400)
+    events = [*history, level(1, 0), arrived(2, 5_000), level(25, SMALL_SUMP.feet(5_000 - 2_300))]
+    forecast = forecast_to_save(events, SMALL_SUMP, after(1))
+    assert forecast.litres == 0
+    assert compare([forecast], events, SMALL_SUMP, hours=24).planner_error == pytest.approx(0, abs=1)
 
 
 # A6 and A7: the summary

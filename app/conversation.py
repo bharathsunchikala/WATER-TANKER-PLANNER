@@ -49,6 +49,8 @@ def reply_to(text, sent, waiting, events, sump, language, ask_ai):
     """Answer one message. `ask_ai` is a function that is used only when the simple rules fail (M8)."""
     if waiting and sent - waiting.time > WAITS_FOR:
         waiting = None
+    if waiting and sent < waiting.time:  # an older message that arrived late
+        return ask_again(waiting, language)
     understood = waiting and read_answer(text, sent, waiting)
     if not understood:
         meaning = read_message(text) or ask_ai(text)
@@ -88,7 +90,7 @@ def read_answer(text, sent, waiting):
             return Waiting("level", sent, feet=meaning.feet)
         litres = read_litres(correction)
         if waiting.kind == "arrived" and litres:
-            return replace(waiting, litres=litres)
+            return replace(waiting, litres=litres, private=waiting.private or is_private(correction))
     return None
 
 

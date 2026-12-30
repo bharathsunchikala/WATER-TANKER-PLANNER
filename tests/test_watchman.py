@@ -98,6 +98,13 @@ def test_m8_the_ai_helps_here_too(db, building, watchman):
 # W4: messages that arrive twice
 
 
+def test_w4_the_message_id_is_not_stored_as_it_is(db, building, watchman):
+    # Meta writes the phone number into the ID, in base64
+    watchman.send("4 feet", id="wamid.HBgLMTY0NjcwNDM1OTUVAgASGBQz")
+    rows = str(db.execute("SELECT * FROM seen_messages").fetchall())
+    assert "HBgLMTY0NjcwNDM1OTUV" not in rows and "wamid" not in rows
+
+
 def test_w4_a_message_that_arrives_twice_is_counted_once(db, building, watchman):
     watchman.send("4 feet")
     assert watchman.send("yes", id="same") is not None
@@ -127,6 +134,17 @@ def test_s4_delete_my_data(db, building, watchman, text):
     assert database.load_people(db, building.id) == []
     assert len(database.load_events(db, building.id)) == 1
     assert watchman.send("4 feet") is None
+
+
+@pytest.mark.parametrize("text", ["Please don't delete my data", "how do I delete my data?", "delete my data not now"])
+def test_s4_only_a_clear_request_deletes(db, building, watchman, text):
+    watchman.send(text)
+    assert len(database.load_people(db, building.id)) == 1
+
+
+def test_s4_a_polite_request_works(db, building, watchman):
+    watchman.send("please delete my data sir")
+    assert database.load_people(db, building.id) == []
 
 
 # A2: each real reading saves its forecast

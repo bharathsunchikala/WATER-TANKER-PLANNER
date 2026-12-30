@@ -35,13 +35,20 @@ def signature_is_right(body, header, app_secret):
 def read_messages(delivery):
     """The messages in one delivery. Anything that does not look like a message is skipped."""
     messages = []
-    try:
-        for entry in delivery["entry"]:
-            for change in entry["changes"]:
-                messages += [read_one(message) for message in change["value"].get("messages", [])]
-    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
-        log.warning("A WhatsApp delivery could not be read: %s", type(error).__name__)
+    for entry in part(delivery, "entry"):
+        for change in part(entry, "changes"):
+            for message in part(part(change, "value", {}), "messages"):
+                try:
+                    messages.append(read_one(message))
+                except (KeyError, TypeError, ValueError, OverflowError) as error:
+                    log.warning("A WhatsApp message could not be read: %s", type(error).__name__)
     return messages
+
+
+def part(thing, name, otherwise=()):
+    """One part of a delivery, or nothing when it is missing or strange."""
+    found = thing.get(name) if isinstance(thing, dict) else None
+    return found if isinstance(found, list | dict) else otherwise
 
 
 def read_one(message):

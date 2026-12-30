@@ -61,6 +61,16 @@ def test_w6_the_next_alert_comes_after_a_booking(world):
     assert len(world.mail.sent) == 2
 
 
+def test_w6_a_booking_that_was_confirmed_after_the_alert_counts_too(world):
+    world.check(0.5)
+    world.add(booked(0.4))  # sent before the alert, but the "yes" came later
+    for hours in range(1, 200, 6):
+        world.add(level(hours, 4 if hours < 100 else 3))
+        world.check(hours + 0.5)
+    # One at the start, and one when the booked tanker was 12 hours late
+    assert len(world.mail.sent) == 2
+
+
 def test_no_alert_when_there_is_enough_water(world):
     world.add(level(0.5, 7))
     world.check(1)
@@ -78,6 +88,15 @@ def test_w5_whatsapp_only_within_24_hours_of_the_last_message(world):
     database.update_person(world.db, sita.id, None, after(-13))
     world.check(10)
     assert [user for user, _ in world.whatsapp.sent] == ["IN.2"]
+
+
+def test_w7_the_owner_hears_when_an_alert_can_not_go_out_on_whatsapp(world):
+    sita = database.load_people(world.db, world.building.id)[1]
+    database.join(world.db, sita.join_code, "IN.2")
+    database.update_person(world.db, sita.id, None, after(-1))
+    world.whatsapp.works = False
+    world.check(0)
+    assert [to for to, _, _ in world.mail.sent] == ["sita@example.com", "owner@example.com"]
 
 
 def test_an_alert_that_nobody_got_is_tried_again(world):
@@ -112,7 +131,30 @@ def test_w7_two_reminders_in_60_days(world):
     assert [subject for _, subject, _ in world.mail.sent if "key" in subject] == ["The WhatsApp key ends soon"] * 2
 
 
-@pytest.mark.parametrize(("days_left", "emails"), [(8, 0), (7, 1), (3, 1), (1, 1), (-2, 1)])
+def test_w7_the_reminders_come_a_week_before_and_on_the_last_day(world):
+    world.add(level(0.1, 8))
+    settings = Settings(owner_email="owner@example.com", whatsapp_key_ends=date(2026, 12, 24))
+    days = []
+    for day in range(15):
+        world.mail.sent.clear()
+        world.check(day * 24 + 1, settings)
+        if any("key" in subject for _, subject, _ in world.mail.sent):
+            days.append(14 + day)
+    assert days == [17, 24]
+
+
+def test_w7_a_reminder_that_could_not_be_sent_is_tried_again(world):
+    world.add(level(0.1, 8))
+    settings = Settings(owner_email="owner@example.com", whatsapp_key_ends=date(2026, 12, 21))
+    world.mail.works = False
+    world.check(1, settings)
+    world.mail.works = True
+    world.check(2, settings)
+    world.check(3, settings)
+    assert len(world.mail.sent) == 2
+
+
+@pytest.mark.parametrize(("days_left", "emails"), [(8, 0), (7, 1), (3, 1), (0, 1), (-2, 1)])
 def test_w7_a_reminder_before_the_whatsapp_key_ends(world, days_left, emails):
     world.add(level(0.1, 8))
     ends = date(2026, 12, 14) + timedelta(days=days_left)
@@ -125,4 +167,4 @@ def test_w7_a_reminder_before_the_whatsapp_key_ends(world, days_left, emails):
 def test_old_message_ids_are_forgotten(world):
     world.db.execute("INSERT INTO seen_messages VALUES ('old', now() - interval '11 days'), ('new', now())")
     world.check(0)
-    assert world.db.execute("SELECT id FROM seen_messages").fetchall() == [("new",)]
+    assert world.db.execute("SELECT id_hash FROM seen_messages").fetchall() == [("new",)]

@@ -13,13 +13,13 @@ from app.forecast import (
     Reading,
     find_gaps,
     in_time_order,
-    level_now,
     make_forecast,
     measured_tap,
     recent_days,
     tankers_fitted,
     to_reading,
     use_by_day,
+    water_left,
 )
 
 CLOSE_ENOUGH = timedelta(hours=3)  # A4
@@ -66,7 +66,9 @@ def forecast_to_save(events, sump, now):
         return None
     known = in_time_order(event for event in events if event.time <= now)
     days = recent_days(use_by_day(find_gaps(known, sump), sump), now.astimezone(INDIA).date())
-    return SavedForecast(now, forecast.litres, forecast.use.typical, last_day_use=days[-1])
+    # The real water, also when it is below where the pump stops
+    litres = min(forecast.last_reading.litres, sump.full_litres) if forecast.last_reading.time == now else forecast.litres
+    return SavedForecast(now, litres, forecast.use.typical, last_day_use=days[-1])
 
 
 def replay(events, sump):
@@ -126,5 +128,5 @@ def predict(litres, use_per_day, gaps, sump):
             # The measured difference already contains the use during these few hours
             litres = min(litres + gap.end.litres - gap.start.litres, sump.full_litres)
         else:
-            litres = level_now(Reading(gap.start.time, litres), gap.tankers, sump, use_per_day, gap.end.time)
+            litres = water_left(Reading(gap.start.time, litres), gap.tankers, sump, use_per_day, gap.end.time)
     return litres

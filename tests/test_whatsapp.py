@@ -72,6 +72,14 @@ def test_strange_deliveries_do_not_crash(strange):
     assert read_messages(strange) == []
 
 
+def test_w4_one_unreadable_message_does_not_lose_the_others():
+    strange = {"id": "wamid.0", "timestamp": "1797226200", "type": "system"}
+    [message] = read_messages(delivery(strange, text_message()))
+    assert message.text == "4 feet"
+    two_parts = {"entry": [{"changes": None}, *delivery(text_message())["entry"]]}
+    assert len(read_messages(two_parts)) == 1
+
+
 # Sending
 
 

@@ -49,13 +49,23 @@ Open http://127.0.0.1:8000. The demo needs no database and no AI key.
 
 These commands run on the server, in the project folder.
 
-1. Add the building: `docker compose exec app python -m app.setup_building --name "Our house" --litres 10000 --depth 6 --flats 10`. It prints the residents' private link. The last part of the link is the building's code.
+1. Add the building: `docker compose exec app python -m app.setup_building --name "Our house" --label "real building" --litres 10000 --depth 6 --flats 10`. The label is what the public accuracy page says. The command prints the residents' private link. The last part of the link is the building's code.
 2. Set the committee's login: `docker compose exec app python -m app.set_login CODE our-house`. The committee then logs in at `/committee`.
 3. Connect WhatsApp: fill in the `WHATSAPP_` settings in `.env`, restart with `docker compose up --detach`, and enter `https://YOUR-ADDRESS/api/whatsapp` as the webhook in Meta's developer pages.
 4. On the committee's page, add the watchman. The page shows a join code. The watchman sends `join` and the code to the app's WhatsApp number once.
 5. For alerts, fill in the `MAIL_` settings and give the committee members' email addresses.
 
-Copy the readings to your own computer every week: `docker compose exec app python -m app.readings save CODE > readings.csv`. Readings that were first noted on paper can be loaded with `load` in the same way.
+Copy the readings to your own computer every week. Run this on your computer, with the address and folder of your server:
+
+```
+ssh USER@SERVER "cd water-tanker-planner && docker compose exec -T app python -m app.readings save CODE" > readings.csv
+```
+
+Readings that were first noted on paper can be loaded too. Write a file with the columns `time,kind,feet,litres,private`, for example `2026-12-13 08:00,level,4.5,,`. Copy it to the server and run this there:
+
+```
+docker compose exec -T app python -m app.readings load CODE < paper.csv
+```
 
 ## See the forecast in the terminal
 
