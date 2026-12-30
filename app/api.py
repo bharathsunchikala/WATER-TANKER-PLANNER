@@ -1,0 +1,190 @@
+"""The web address of everything: the "try it" box, the residents' screen, and the website itself.
+
+Start it with: uvicorn app.api:create_app --factory
+"""
+
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
+
+from app import database
+from app.ai_reader import AiReader
+from app.conversation import Waiting, reply_to
+from app.demo import DEMO_SUMP, demo_events
+from app.forecast import Event, make_forecast
+from app.limits import Limits
+from app.messages import BIGGEST_TANKER, SMALLEST_TANKER
+from app.screen import make_screen
+from app.texts import say
+
+WEBSITE = Path(__file__).parent.parent / "website" / "dist"
+DEMO_LASTS = timedelta(hours=12)  # after that, the visitor's copy starts again
+MOST_EVENTS = 400  # more than 12 hours of messages can add
+
+Language = Literal["en", "te", "hi"]
+Kind = Literal["level", "finished", "booked", "arrived", "tap"]
+Feet = Annotated[float, Field(ge=0, le=DEMO_SUMP.full_depth_ft)]
+Litres = Annotated[float, Field(ge=SMALLEST_TANKER, le=BIGGEST_TANKER)]
+
+# Tells the browser to load things only from this site, and not to tell other sites the private link
+HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+class DemoEvent(BaseModel):
+    """One message that this visitor has confirmed."""
+
+    kind: Kind
+    time: AwareDatetime
+    feet: Feet | None = None
+    litres: Litres | None = None
+
+    @model_validator(mode="after")
+    def has_its_number(self):
+        needs_feet, needs_litres = self.kind == "level", self.kind == "arrived"
+        if needs_feet != (self.feet is not None) or needs_litres != (self.litres is not None):
+            raise ValueError("a level needs feet, a tanker needs litres, and nothing else has a number")
+        return self
+
+
+class DemoWaiting(BaseModel):
+    """The message that waits for a "yes"."""
+
+    kind: Kind
+    time: AwareDatetime
+    feet: Feet | None = None
+    litres: Litres | None = None
+    question: Literal["confirm", "litres", "tap"] = "confirm"
+
+    @model_validator(mode="after")
+    def has_its_number(self):
+        if self.question != "litres":
+            DemoEvent(kind=self.kind, time=self.time, feet=self.feet, litres=self.litres)
+        return self
+
+
+class Demo(BaseModel):
+    """T1: a visitor's own copy of the demo building. It lives in the browser, not on the server."""
+
+    started: AwareDatetime | None = None
+    added: Annotated[list[DemoEvent], Field(max_length=MOST_EVENTS)] = []
+    waiting: DemoWaiting | None = None
+
+
+class ScreenRequest(BaseModel):
+    demo: Demo = Demo()
+    language: Language = "en"
+
+
+class MessageRequest(ScreenRequest):
+    text: Annotated[str, Field(max_length=200)]  # T5
+
+
+def current_demo(demo, now):
+    """The copy that the browser sent, or a new one when it is too old."""
+    if not demo.started or not now - DEMO_LASTS <= demo.started <= now:
+        return Demo(started=now)
+    added = [event for event in demo.added if demo.started <= event.time <= now]
+    waiting = demo.waiting if demo.waiting and demo.started <= demo.waiting.time <= now else None
+    return Demo(started=demo.started, added=added, waiting=waiting)
+
+
+def all_events(demo):
+    return demo_events(demo.started) + [Event(**event.model_dump()) for event in demo.added]
+
+
+def demo_answer(demo, language, now):
+    screen = make_screen(make_forecast(all_events(demo), DEMO_SUMP, now), DEMO_SUMP, language)
+    return {"demo": demo, "screen": screen}
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def create_app(ai_key=None, database_url=None, clock=utc_now, ask_ai=None):
+    """The whole app. Without arguments, the settings come from the environment."""
+    ai_key = os.environ.get("WATER_TANKER_PLANNER_LLM_KEY", "") if ai_key is None else ai_key
+    database_url = os.environ.get("DATABASE_URL", "") if database_url is None else database_url
+    ask_ai = ask_ai or (AiReader(ai_key).read if ai_key else None)
+    limits = Limits()
+    app = FastAPI(title="Water Tanker Planner", docs_url=None, redoc_url=None, openapi_url=None)
+    if database_url:
+        with database.connect(database_url) as db:
+            database.create_tables(db)
+
+    @app.middleware("http")
+    async def add_headers(request, call_next):
+        response = await call_next(request)
+        response.headers.update(HEADERS)
+        return response
+
+    @app.get("/api/health")
+    def health():
+        if database_url:
+            with database.connect(database_url) as db:
+                db.execute("SELECT 1")
+        return {"ok": True, "database": bool(database_url)}
+
+    @app.post("/api/try/screen")
+    def try_screen(sent: ScreenRequest):
+        now = clock()
+        return demo_answer(current_demo(sent.demo, now), sent.language, now)
+
+    @app.post("/api/try/message")
+    def try_message(sent: MessageRequest, request: Request):
+        """T2: works out the answer and forgets it. Nothing is saved, and the text is never logged."""
+        now, visitor = clock(), request.client.host
+        if not limits.may_send(visitor, now):
+            raise HTTPException(429, say(sent.language, "too_many"))
+
+        def ask_ai_within_limits(text):
+            return ask_ai(text) if ask_ai and text.strip() and limits.may_ask_ai(visitor, now) else None
+
+        demo = current_demo(sent.demo, now)
+        waiting = Waiting(**demo.waiting.model_dump()) if demo.waiting else None
+        answer = reply_to(sent.text, now, waiting, all_events(demo), DEMO_SUMP, sent.language, ask_ai_within_limits)
+        demo.added += [DemoEvent(**vars(event)) for event in answer.saved]
+        demo.waiting = DemoWaiting(**vars(answer.waiting)) if answer.waiting else None
+        reply = {"lines": answer.lines, "choices": answer.choices, "understood": answer.understood}
+        return reply | demo_answer(demo, sent.language, now)
+
+    @app.get("/api/buildings/{code}")
+    def building_screen(code: str, response: Response, language: Language = "en"):
+        """The main screen for residents. The building's name is not sent (S8)."""
+        response.headers["X-Robots-Tag"] = "noindex"
+        building, events = load_building(database_url, code)
+        if not building:
+            raise HTTPException(404)
+        return {"screen": make_screen(make_forecast(events, building.sump, clock()), building.sump, language)}
+
+    if WEBSITE.exists():
+        serve_website(app)
+    return app
+
+
+def load_building(database_url, code):
+    if not database_url:
+        return None, []
+    with database.connect(database_url) as db:
+        building = database.find_building(db, code)
+        return building, database.load_events(db, building.id) if building else []
+
+
+def serve_website(app):
+    """The built website. The residents' page is the same file, and it reads the code from its address."""
+
+    @app.get("/building/{code}")
+    def building_page(code: str):
+        return FileResponse(WEBSITE / "index.html", headers={"X-Robots-Tag": "noindex"})
+
+    app.mount("/", StaticFiles(directory=WEBSITE, html=True))

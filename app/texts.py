@@ -215,6 +215,11 @@ TEXTS = {
         "te": "క్షమించండి, అర్థం కాలేదు. దయచేసి ఒక్కసారి ఒక్క విషయమే పంపండి, ఇలా:",
         "hi": "माफ़ कीजिए, समझ नहीं आया। कृपया एक बार में एक ही बात भेजें, जैसे:",
     },
+    "too_many": {
+        "en": "That was a lot of messages. Please try again in an hour.",
+        "te": "చాలా సందేశాలు వచ్చాయి. దయచేసి ఒక గంట తర్వాత మళ్లీ ప్రయత్నించండి.",
+        "hi": "बहुत सारे संदेश हो गए। कृपया एक घंटे बाद फिर कोशिश करें।",
+    },
     # Buttons. Each one is also a message that the rules in messages.py understand.
     "yes": {"en": "yes", "te": "అవును", "hi": "हाँ"},
     "no": {"en": "no", "te": "కాదు", "hi": "नहीं"},
