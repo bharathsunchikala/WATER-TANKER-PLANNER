@@ -169,18 +169,18 @@ Use the first line in this table that is true.
 
 - **W1.** Use the WhatsApp Cloud API with Meta's free test number (up to 5 verified people). Don't rely on Telegram: India blocked it for a week in June 2026.
 - **W2.** Check Meta's signature on every incoming message. Ignore anyone who is not on the building's list.
-- **W3.** Recognise people by Meta's user ID. The phone number can be missing when someone uses a WhatsApp username.
+- **W3.** Recognise people by Meta's user ID. The phone number can be missing when someone uses a WhatsApp username. So the app never reads or stores a phone number: the committee adds a person and gets a join code, and the person sends `join` and the code once.
 - **W4.** Save each WhatsApp message ID once, so a message that arrives twice is not counted twice.
 - **W5.** WhatsApp allows free-form replies only within 24 hours of the person's last message. So booking alerts also go by email.
 - **W6.** Check once an hour. When the book-by time is 3 hours away or closer, send one alert. Send the next one only after a booking or a higher level, so nobody gets the same alert every hour.
-- **W7.** The WhatsApp access key lasts 60 days. Send a reminder a week before it ends, and send an email if WhatsApp stops working.
+- **W7.** The WhatsApp access key lasts 60 days. Send a reminder a week before it ends and again on the last day, and send an email if WhatsApp stops working, at most once a day.
 
 ## 12. Honesty, privacy and safety
 
 - **S1.** This is not an official HMWSSB service. Every page says so. Don't use their logo, don't scrape their site, don't book tankers automatically.
 - **S2.** Label demo data as demo. Never invent users, reviews or results.
 - **S3.** Never show phone numbers publicly or in logs. Don't log message text either.
-- **S4.** Delete data on request, by the message "delete my data" or through the committee. This removes the person's name, number and messages. Water levels stay, because they are about the building.
+- **S4.** Delete data on request, by the message "delete my data" or through the committee. This removes the person's name, email address and WhatsApp ID, and a message that still waits for a "yes". The app never stores message text or phone numbers. Water levels stay, because they are about the building.
 - **S5.** Secrets go in `.env`, which is never committed. `.env.example` lists their names without the values. The code must never print a secret, and GitHub Actions runs a secret scan.
 - **S6.** The AI key is `WATER_TANKER_PLANNER_LLM_KEY`, never `ANTHROPIC_API_KEY`. The code passes it to the AI library by name.
 - **S7.** Admin pages need a login. There is one login per building, made with a command. There is no public sign-up. Passwords are stored only as a hash (a one-way code).
@@ -205,7 +205,7 @@ Use the first line in this table that is true.
 - **H5. Free credits only.** AWS's free plan ends after 6 months, or earlier if the credits run out. The account is then suspended, and erased 90 days later. So open the account as late as possible in stage 2, stay on the free plan, and decide one month before the end whether to pay, move or close.
 - **H6.** The link may stop one day. So the README keeps screenshots and a short screen recording, and the real readings are copied off AWS every week.
 - **H7.** Start with a free web address. It must use HTTPS, because WhatsApp needs that. Choose it at stage 2.
-- **H8.** Alerts by email use Amazon SES, which is part of AWS. Confirm its rules and price at stage 3.
+- **H8.** Alerts by email use Amazon SES, which is part of AWS. Checked on 31 December 2026: $0.10 for 1,000 emails. A new account can send 200 emails a day, only to addresses that were verified first. That is enough for the committee.
 
 ## 14. Stages
 

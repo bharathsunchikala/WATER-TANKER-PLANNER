@@ -215,6 +215,16 @@ TEXTS = {
         "te": "క్షమించండి, అర్థం కాలేదు. దయచేసి ఒక్కసారి ఒక్క విషయమే పంపండి, ఇలా:",
         "hi": "माफ़ कीजिए, समझ नहीं आया। कृपया एक बार में एक ही बात भेजें, जैसे:",
     },
+    "joined": {
+        "en": "You are on the list now. Please send the first water level, for example: 4 feet",
+        "te": "మీరు ఇప్పుడు జాబితాలో ఉన్నారు. మొదటి నీటి మట్టం పంపండి, ఉదాహరణకు: 4 అడుగులు",
+        "hi": "अब आप सूची में हैं। कृपया पानी का पहला स्तर भेजें, जैसे: 4 फीट",
+    },
+    "data_deleted": {
+        "en": "Your name and your WhatsApp ID are deleted. The water levels stay, because they are about the building.",
+        "te": "మీ పేరు, మీ WhatsApp ID తొలగించాము. నీటి మట్టాలు ఉంటాయి, ఎందుకంటే అవి భవనానికి సంబంధించినవి.",
+        "hi": "आपका नाम और आपकी WhatsApp ID हटा दी गई है। पानी के स्तर रहेंगे, क्योंकि वे इमारत के बारे में हैं।",
+    },
     "too_many": {
         "en": "That was a lot of messages. Please try again in an hour.",
         "te": "చాలా సందేశాలు వచ్చాయి. దయచేసి ఒక గంట తర్వాత మళ్లీ ప్రయత్నించండి.",

@@ -24,3 +24,46 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS events_of_a_building ON events (building_id, time);
+
+-- The building's list. No phone numbers: WhatsApp people are known by Meta's user ID (W3).
+CREATE TABLE IF NOT EXISTS people (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    building_id integer NOT NULL REFERENCES buildings ON DELETE CASCADE,
+    name text NOT NULL,
+    role text NOT NULL CHECK (role IN ('watchman', 'committee')),
+    language text NOT NULL CHECK (language IN ('en', 'te', 'hi')),
+    email text, -- for alerts to the committee
+    join_code text UNIQUE, -- empty after the person has joined
+    whatsapp_id text UNIQUE, -- empty until the person has joined
+    waiting jsonb, -- the understood message that waits for a "yes" (M3), never the text
+    last_message_at timestamptz -- free replies are allowed for 24 hours after this (W5)
+);
+
+-- W4: a WhatsApp message that arrives twice is counted once
+CREATE TABLE IF NOT EXISTS seen_messages (
+    id text PRIMARY KEY,
+    seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- A2: the forecast that was made at each real reading. Rows are only added, never changed.
+CREATE TABLE IF NOT EXISTS forecasts (
+    building_id integer NOT NULL REFERENCES buildings ON DELETE CASCADE,
+    time timestamptz NOT NULL,
+    litres double precision NOT NULL,
+    typical_use double precision NOT NULL,
+    last_day_use double precision NOT NULL,
+    replayed boolean NOT NULL, -- true for readings that were noted on paper first (A8)
+    PRIMARY KEY (building_id, time)
+);
+
+-- W6: the alerts that were sent
+CREATE TABLE IF NOT EXISTS alerts (
+    building_id integer NOT NULL REFERENCES buildings ON DELETE CASCADE,
+    time timestamptz NOT NULL,
+    litres double precision NOT NULL
+);
+
+-- W7: emails to the owner that must not be sent again
+CREATE TABLE IF NOT EXISTS notices (
+    name text PRIMARY KEY
+);

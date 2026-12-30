@@ -1,7 +1,5 @@
 """Tests with a real PostgreSQL. They run only when TEST_DATABASE_URL is set, as it is on GitHub."""
 
-import os
-
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -9,25 +7,10 @@ from fastapi.testclient import TestClient
 from app import database, setup_building
 from app.api import create_app
 from app.forecast import Sump
+from tests.database_help import URL, add_building, needs_database
 from tests.histories import SMALL_SUMP, after, arrived, booked, finished, level, steady_history, tap
 
-URL = os.environ.get("TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
-
-
-@pytest.fixture
-def db():
-    """An empty database. Everything in it is deleted first, so its name must end with "test"."""
-    with database.connect(URL) as connection:
-        assert connection.info.dbname.endswith("test"), "This is not a test database"
-        connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        database.create_tables(connection)
-        yield connection
-
-
-def add_building(db, **changes):
-    values = {"name": "Test house", "label": "real building", "full_litres": 10_000, "full_depth_ft": 6, "flats": 10}
-    return database.add_building(db, **(values | changes))
+pytestmark = needs_database
 
 
 def test_a_building_and_its_sump(db):
