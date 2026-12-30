@@ -56,6 +56,10 @@ def test_row_2_water_finished_and_a_tanker_is_booked():
     assert (line.code, line.text) == ("finished", "Water finished. Tanker expected by 2:00 PM tomorrow")
 
 
+def test_row_2_water_that_has_finished_can_not_finish_first():
+    assert line_at(11, demo(6, booked(8), finished(10))).details == []
+
+
 def test_row_3_tanker_booked():
     line = line_at(2, demo(6, booked(1)))
     assert (line.code, line.text) == ("booked", "Tanker booked. Expected by 7:00 AM tomorrow")

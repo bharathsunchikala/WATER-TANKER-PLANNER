@@ -1,6 +1,6 @@
 """Tests for the forecast. Each test name starts with the rule it checks (SPEC.md, section 4)."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -10,9 +10,11 @@ from app.forecast import (
     box_litres,
     daily_use,
     find_gaps,
+    in_time_order,
     is_good_gap,
     make_forecast,
     recent_days,
+    round_down,
     use_by_day,
 )
 from tests.histories import (
@@ -316,7 +318,8 @@ def test_f10_from_five_deliveries_on_use_the_upper_quartile():
 
 
 def test_f10_use_only_the_last_10_deliveries():
-    assert delay_after(*deliveries(90, 90, 90, *[20] * 10)) == pytest.approx(20)
+    # The last 10 give 37.5 hours. All 11 would give 45, and the last 9 would give 30.
+    assert delay_after(*deliveries(90, 60, 50, 40, 30, 20, 10, 10, 10, 10, 10)) == pytest.approx(37.5)
 
 
 def test_f10_an_arrival_belongs_to_the_oldest_open_booking():
@@ -378,6 +381,11 @@ def test_f11_never_show_a_book_by_time_that_has_passed():
     assert run_out.book_now
 
 
+def test_f11_a_tiny_decimal_error_does_not_cost_half_an_hour():
+    assert round_down(after(72) - timedelta(microseconds=1)) == after(72)
+    assert round_down(after(72) - timedelta(minutes=1)) == after(71.5)
+
+
 # F12: if tap water comes as usual
 
 
@@ -408,6 +416,13 @@ def test_f12_tap_water_with_readings_over_4_hours_apart_is_not_measured():
     assert (run_out.days_with_tap, run_out.tap_covers_use) == (None, False)
 
 
+def test_f12_a_level_that_did_not_rise_is_not_a_measured_supply():
+    events = steady_history(BIG_SUMP, 100_000, 12_000)
+    for hours in (-90, -66, -42):
+        events += [big_level(hours, 95_000), tap(hours + 1), big_level(hours + 2, 94_000)]
+    assert make_forecast(events, BIG_SUMP, after(0)).run_out.days_with_tap is None
+
+
 # F13: tanker on the way
 
 
@@ -416,6 +431,11 @@ def test_f13_show_when_the_booked_tanker_is_expected():
     booking = make_forecast(history, DEMO_SUMP, after(2)).booking
     assert booking.expected == after(31)
     assert not booking.late
+
+
+def test_f13_with_two_bookings_the_older_one_is_expected_first():
+    booking = make_forecast([booked(0), booked(20)], SMALL_SUMP, after(21)).booking
+    assert booking.expected == after(48)
 
 
 def test_f13_warn_if_the_water_may_finish_first():
@@ -461,6 +481,12 @@ def test_f14_the_demo_sump_is_not_small():
 def test_messages_can_come_in_any_order():
     history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30)
     assert make_forecast(history[::-1], DEMO_SUMP, after(0)) == make_forecast(history, DEMO_SUMP, after(0))
+
+
+def test_at_the_same_time_the_tanker_comes_before_the_reading():
+    # Someone reads the level after the tanker has filled the sump
+    events = in_time_order([level(12, 5), tap(12), arrived(12, 5_000)])
+    assert [event.kind for event in events] == ["tap", "arrived", "level"]
 
 
 def test_messages_from_the_future_are_ignored():
