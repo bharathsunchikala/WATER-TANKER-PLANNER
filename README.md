@@ -6,6 +6,10 @@ Many apartments in Hyderabad notice too late that the sump (the underground wate
 
 > This is a personal project. It is not an official HMWSSB service.
 
+![The demo building before and after the message "4 feet of water in the sump"](docs/demo.png)
+
+The demo building, with made-up numbers. On the right, the watchman has just reported 4 feet of water.
+
 ## Where it stands
 
 | Stage | What it adds | Status |
