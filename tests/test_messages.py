@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.messages import Meaning, read_litres, read_message
+from app.messages import Meaning, read_litres, read_message, read_size
+from tests.unclear_messages import UNCLEAR
 
 FOUR_FEET = Meaning("level", feet=4)
 BOOKED = Meaning("booked")
@@ -92,10 +93,8 @@ def test_m4_unclear_levels_are_not_guessed(text):
         ("tanker came, 5,000 litres", 5_000),
         ("tanker came 10k", 10_000),
         ("Tanker came with 5000.", 5_000),
-        ("tanker came with 5000 kg", 5_000),
-        ("tanker came at 10:30", None),
-        ("tanker came, 5000 or 10000", None),
-        ("2 tanker vachindi", None),
+        ("5000 litres water tanker vachindi sir", 5_000),
+        ("tanker vachindi 10 thousand", 10_000),
     ],
 )
 def test_m5_litres_of_a_tanker(text, litres):
@@ -103,11 +102,16 @@ def test_m5_litres_of_a_tanker(text, litres):
 
 
 @pytest.mark.parametrize(("text", "litres"), [("5000", 5_000), ("10,000 litres", 10_000), ("10k", 10_000), ("yes", None), ("4 feet", None)])
-def test_m5_the_answer_to_how_many_litres(text, litres):
+def test_m5_a_size_alone(text, litres):
     assert read_litres(text) == litres
 
 
-@pytest.mark.parametrize("text", ["yes", "Yes!", "ok", "OK.", "avunu", "haan", "అవును", "हाँ", "हां"])
+@pytest.mark.parametrize(("text", "litres"), [("5", 5_000), ("10", 10_000), ("not 5000", None), ("1000 rupees", None), ("7", None)])
+def test_m5_the_answer_to_how_many_litres(text, litres):
+    assert read_size(text) == litres
+
+
+@pytest.mark.parametrize("text", ["yes", "Yes!", "yes sir", "haan ji", "avunu anna", "ok", "OK.", "avunu", "haan", "అవును", "हाँ", "हां"])
 def test_m3_words_for_yes(text):
     assert read_message(text) == Meaning("yes")
 
@@ -139,3 +143,28 @@ def test_m3_words_for_no(text):
 )
 def test_m8_what_the_rules_do_not_understand_is_left_open(text):
     assert read_message(text) is None
+
+
+@pytest.mark.parametrize("text", UNCLEAR)
+def test_m8_a_wrong_understanding_is_worse_than_none(text):
+    assert read_message(text) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "texts"),
+    [
+        ("level", ["4 ft", "4 feet undi", "ippudu sump lo 4 feet unnayi", "water level 4 feet", "neellu 4.5 feet unnai anna",
+                   "sump mein ab 4 feet pani hai", "There is 4 feet water in the sump now", "సంపులో ఇప్పుడు 4 అడుగులు ఉన్నాయి",
+                   "टंकी में अभी 4 फीट पानी है", "sump level: 4 feet 6 inches."]),
+        ("arrived", ["tanker vachindi", "water tanker vachindi", "tanker vachesindi 10,000 ltrs", "tanker came now", "The tanker has come",
+                     "tanker aa gaya hai", "10000 litres tanker vachindi", "ట్యాంకర్ వచ్చేసింది", "टैंकर आ गया है"]),
+        ("booked", ["tanker booked", "water tanker booked sir", "tanker book chesam", "tanker book ho gaya", "I booked a tanker",
+                    "ట్యాంకర్ బుక్ అయింది", "टैंकर बुक हो गया है"]),
+        ("tap", ["nalla vachindi", "nal aa gaya", "municipal water came", "manjeera neellu vachayi", "nalla neellu ippudu vachayi",
+                 "నల్లా వచ్చింది", "नल में पानी आया"]),
+        ("finished", ["sump lo neellu ayipoyayi", "sump empty", "sump khali hai", "pani khatam", "water is finished", "no water in the sump",
+                      "సంపు ఖాళీ", "टंकी खाली है"]),
+    ],
+)  # fmt: skip
+def test_m1_natural_messages_are_understood(kind, texts):
+    assert {text: getattr(read_message(text), "kind", None) for text in texts} == dict.fromkeys(texts, kind)

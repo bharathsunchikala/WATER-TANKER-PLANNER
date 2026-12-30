@@ -195,6 +195,11 @@ TEXTS = {
         "te": "ఎన్ని నీళ్లు వచ్చాయి: 5,000 లేదా 10,000 లీటర్లు?",
         "hi": "कितना पानी आया: 5,000 या 10,000 लीटर?",
     },
+    "how_many_feet": {
+        "en": "How many feet of water are in the sump now?",
+        "te": "ఇప్పుడు సంపులో ఎన్ని అడుగుల నీళ్లు ఉన్నాయి?",
+        "hi": "अब टंकी में कितने फीट पानी है?",
+    },
     "level_impossible": {
         "en": "The sump is {full} feet deep, so the level must be between 0 and {full} feet. How many feet of water?",
         "te": "సంపు లోతు {full} అడుగులు, కాబట్టి మట్టం 0 నుండి {full} అడుగుల మధ్య ఉండాలి. ఎన్ని అడుగుల నీళ్లు ఉన్నాయి?",

@@ -187,6 +187,9 @@ def test_m5_ask_for_the_level_after_tap_water():
     chat = Chat([level(0, 3)])
     chat.send("nalla neellu vachayi")
     assert chat.send("yes").lines == ["Saved.", "When the tap water stops, please send the level."]
+    chat.send("5.5")
+    chat.send("yes")
+    assert chat.kinds() == ["level", "tap", "level"]
 
 
 # M6 and M7: tap water
@@ -282,9 +285,93 @@ def test_m9_without_an_answer_the_reply_shows_the_examples():
 def test_m9_an_unclear_message_does_not_lose_the_one_that_waits():
     chat = Chat()
     chat.send("4 feet")
-    chat.send("good morning")
+    answer = chat.send("good morning")
+    assert answer.lines[1] == "sump lo 4 feet neellu unnayi"
+    assert answer.lines[-1] == "4 feet of water in the sump. Is that right?"  # so everyone knows what "yes" would save
     chat.send("yes")
     assert chat.kinds() == ["level"]
+
+
+@pytest.mark.parametrize("text", ["kaadu 5 feet", "no, 5 feet", "nahi 5 feet", "కాదు, 5 అడుగులు"])
+def test_m3_a_correction_replaces_the_message_that_waits(text):
+    chat = Chat()
+    chat.send("4 feet")
+    assert chat.send(text).lines == ["5 feet of water in the sump. Is that right?"]
+    chat.send("yes")
+    assert chat.events[0].feet == 5
+
+
+def test_m3_a_correction_of_the_litres():
+    chat = Chat()
+    chat.send("private tanker vachindi 5000")
+    assert chat.send("no 10000").lines == ["A private tanker came with 10,000 litres. Is that right?"]
+
+
+@pytest.mark.parametrize("text", ["not 4 feet, 5 feet", "no no wrong level", "kaadu, tanker vachindi", "no tanker came"])
+def test_m3_something_that_was_denied_is_never_saved(text):
+    chat = Chat()
+    chat.send("4 feet")
+    assert chat.send(text).lines[0] == "OK, not saved. Please send it again."
+    chat.send("yes")
+    assert chat.events == []
+
+
+# Natural answers to our own questions
+
+
+def test_m5_a_bare_number_is_an_answer_to_how_many_litres():
+    chat = Chat()
+    chat.send("tanker vachindi")
+    assert chat.send("10").lines == ["A tanker came with 10,000 litres. Is that right?"]
+
+
+def test_m4_a_bare_number_is_an_answer_to_how_many_feet():
+    chat = Chat()
+    chat.send("60 feet")
+    assert chat.send("4.5").lines == ["4.5 feet of water in the sump. Is that right?"]
+    sent = chat.now
+    chat.send("yes")
+    assert chat.events == [Event("level", sent, feet=4.5)]
+
+
+def test_m5_a_bare_number_after_a_tanker_that_did_not_fit():
+    chat = Chat([level(0, 3)])
+    chat.send("tanker vachindi 10000")
+    chat.send("yes")
+    chat.send("6")
+    chat.send("yes")
+    assert chat.kinds() == ["level", "arrived", "level"]
+
+
+def test_a_bare_number_without_a_question_is_not_guessed():
+    assert not Chat().send("4").understood
+
+
+def test_yes_is_not_an_answer_to_how_many_feet():
+    chat = Chat()
+    chat.send("60 feet")
+    assert chat.send("yes").lines == ["How many feet of water are in the sump now?"]
+    assert chat.send("no").lines == ["OK."]
+
+
+def test_m7_tap_water_in_words_is_a_yes():
+    chat = Chat([level(0, 3)])
+    chat.send("5 feet")
+    sent = chat.now
+    chat.send("yes")
+    chat.send("nalla neellu vachayi")
+    assert chat.events[-1] == Event("tap", sent)
+
+
+def test_m7_a_forgotten_tanker_belongs_before_the_reading():
+    chat = Chat([level(0, 1)])
+    chat.send("4 feet")
+    sent = chat.now
+    chat.send("yes")
+    chat.send("tanker vachindi 5000")
+    answer = chat.send("yes")
+    assert chat.events[-1] == Event("arrived", sent, litres=5_000)
+    assert "How many feet" not in " ".join(answer.lines)  # the reading already includes this water
 
 
 def test_a_message_that_waits_is_a_plain_value():
