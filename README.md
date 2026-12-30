@@ -12,12 +12,12 @@ Many apartments in Hyderabad notice too late that the sump (the underground wate
 |---|---|---|
 | 1 | Forecast with tests | Done |
 | 2 | Website with a "try it" box | Built and tested, not yet on a public server |
-| 3 | WhatsApp messages from the watchman, and alerts | Next |
-| 4 | Admin pages and a public accuracy page | Planned |
-| 5 | Public tanker data for the area | Planned |
+| 3 | WhatsApp messages from the watchman, and alerts | Built and tested with pretend messages, not yet connected to WhatsApp |
+| 4 | Pages for the committee, and a public accuracy page | Built and tested, no real readings yet |
+| 5 | Public tanker data for Kondapur and the city | Built |
 | 6 | Telugu and Hindi voice notes | Planned |
 
-There is no live website yet.
+There is no live website yet, and no real building uses it yet. The Telugu and Hindi texts still need a check by a native speaker.
 
 ## Try it on your own computer
 
@@ -41,7 +41,17 @@ cd ..
 
 Open http://127.0.0.1:8000. The demo needs no database and no AI key.
 
-To add a real building, run `docker compose exec app python -m app.setup_building --help`. It prints a private link for the residents.
+## Use it for a real building
+
+These commands run on the server, in the project folder.
+
+1. Add the building: `docker compose exec app python -m app.setup_building --name "Our house" --litres 10000 --depth 6 --flats 10`. It prints the residents' private link. The last part of the link is the building's code.
+2. Set the committee's login: `docker compose exec app python -m app.set_login CODE our-house`. The committee then logs in at `/committee`.
+3. Connect WhatsApp: fill in the `WHATSAPP_` settings in `.env`, restart with `docker compose up --detach`, and enter `https://YOUR-ADDRESS/api/whatsapp` as the webhook in Meta's developer pages.
+4. On the committee's page, add the watchman. The page shows a join code. The watchman sends `join` and the code to the app's WhatsApp number once.
+5. For alerts, fill in the `MAIL_` settings and give the committee members' email addresses.
+
+Copy the readings to your own computer every week: `docker compose exec app python -m app.readings save CODE > readings.csv`. Readings that were first noted on paper can be loaded with `load` in the same way.
 
 ## See the forecast in the terminal
 
@@ -84,7 +94,14 @@ There is no machine learning. Every rule has a number and a test. The rules are 
 | [app/limits.py](app/limits.py) | Limits for visitors |
 | [app/api.py](app/api.py) | The web addresses |
 | [app/database.py](app/database.py), [app/schema.sql](app/schema.sql) | The database, in plain SQL |
-| [app/setup_building.py](app/setup_building.py) | Command that adds a building |
+| [app/whatsapp.py](app/whatsapp.py), [app/watchman.py](app/watchman.py) | Receives, answers and sends WhatsApp messages |
+| [app/alerts.py](app/alerts.py), [app/hourly.py](app/hourly.py), [app/mail.py](app/mail.py) | Decides on alerts once an hour, and sends them |
+| [app/accuracy.py](app/accuracy.py) | Compares old forecasts with real readings |
+| [app/costs.py](app/costs.py) | What the tankers of a month cost |
+| [app/admin.py](app/admin.py), [app/passwords.py](app/passwords.py) | The committee's login and pages |
+| [app/settings.py](app/settings.py) | The settings from `.env` |
+| [app/setup_building.py](app/setup_building.py), [app/set_login.py](app/set_login.py), [app/readings.py](app/readings.py) | Commands: add a building, set its login, copy its readings |
+| [tools/prepare_tanker_data.py](tools/prepare_tanker_data.py) | Picks the public tanker data for the website |
 | [app/demo.py](app/demo.py) | The made-up demo building |
 | [website/](website/) | The website, in React |
 | [compose.yml](compose.yml), [Dockerfile](Dockerfile), [Caddyfile](Caddyfile) | The server |
@@ -108,4 +125,7 @@ The database tests are skipped unless `TEST_DATABASE_URL` points to an empty Pos
 
 GitHub runs all tests after every upload, starts the whole server, and searches the history for passwords and keys.
 
-The font is [Anek](https://github.com/EkType/Anek), under the SIL Open Font License.
+## Credits
+
+- Tanker bookings: Hyderabad Metropolitan Water Supply and Sewerage Board, on the [Telangana Open Data Portal](https://data.telangana.gov.in). The numbers come from the copy that [Neer Vazhvu](https://www.neervazhvu.org/hyderabad/tanker) made on 3 November 2026.
+- Font: [Anek](https://github.com/EkType/Anek), under the SIL Open Font License.

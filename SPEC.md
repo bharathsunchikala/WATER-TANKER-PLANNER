@@ -58,12 +58,12 @@ The demo history covers the last 14 days and always ends at the present time, so
 | `neellu ayipoyayi` | Water finished | Level: where the pump stops |
 
 - **M2. Languages.** Telugu, Hindi, English or a mix, in English letters or in the language's own script.
-- **M3. Save only after "yes".** The reply says what the app understood. "yes", "ok", "avunu" and "haan" save it. "no", "kaadu" and "nahi" drop it. Only one message waits at a time, and a newer one replaces it. With no answer in 12 hours, it is dropped. The saved time is when the message was sent, not when "yes" came.
+- **M3. Save only after "yes".** The reply says what the app understood. "yes", "ok", "avunu" and "haan" save it. "no", "kaadu" and "nahi" drop it. Only one message waits at a time, and a newer one replaces it. With no answer in 12 hours, it is dropped. The saved time is when the message was sent, not when "yes" came. "no, 5 feet" corrects the level that waits. Something that was denied is never saved.
 - **M4. Levels.** Accept `4 feet`, `4.5 feet` and `4 feet 6 inches`. A level below 0 or above the full depth is not saved. The app asks again.
 - **M5. Missing numbers.** "Tanker arrived" without litres: ask "5,000 or 10,000 litres?". If the litres can't fit in the sump, or tap water came and no level was sent, ask for the level now.
 - **M6. Tap water needs two readings.** The watchman sends the level just before and just after. The difference is the tap water in litres. It is known only if the two readings are at most 4 hours apart. Otherwise the quantity is unknown.
-- **M7. Strange jumps.** If the level rises and no tanker or tap water was reported, ask "Did tap water come?".
-- **M8. Simple rules first, AI second.** Simple rules read the message. Only when they fail does the app ask Claude Haiku 5.5 (`claude-haiku-5-5`). The AI gets only the message text, never a name or number. It must answer with one of the five meanings or "don't know", and M3 still applies.
+- **M7. Strange jumps.** If the level rises and no tanker or tap water was reported, ask "Did tap water come?". "Tanker came" is an answer too. Both are saved just before that level, because the level already includes the new water.
+- **M8. Simple rules first, AI second.** Simple rules read the message. They understand it only when they know every word in it, because one unknown word can turn the meaning around ("tanker nai aaya" means that it did not come). Only when they fail does the app ask Claude Haiku 5.5 (`claude-haiku-5-5`). The AI gets only the message text, never a name or number. It must answer with one of the five meanings or "don't know", and M3 still applies.
 - **M9. The app works without AI.** With no key, no credit, an error or a reached limit, the reply shows the example messages instead.
 
 ## 4. Forecast rules
