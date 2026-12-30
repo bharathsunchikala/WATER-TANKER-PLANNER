@@ -163,6 +163,12 @@ def test_f14_explain_why_a_small_sump_always_says_book_now():
     )
 
 
+def test_d2_the_small_sump_is_explained_whenever_the_mark_is_at_the_top():
+    history = steady_history(SMALL_SUMP, 10_000, 5_000)
+    for later in (booked(1), finished(1)):
+        assert "Even a full sump lasts only 43 hours here." in words(line_at(2, [*history, later], SMALL_SUMP))
+
+
 def test_the_water_is_as_low_as_the_pump_can_reach():
     line = line_at(1, demo(6, level(1, 0.5)))
     assert line.code == "book_now"

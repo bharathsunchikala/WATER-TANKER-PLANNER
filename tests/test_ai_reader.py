@@ -77,6 +77,12 @@ def test_m9_a_strange_answer_is_not_used(answer):
     assert reader_that_gets(answer).read("hello") is None
 
 
+@pytest.mark.parametrize("body", ["<html>Sorry</html>", "", "{", '{"content": null, "stop_reason": "end_turn"}', "[]"])
+def test_m9_a_broken_answer_from_the_service_does_not_crash(body):
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(200, text=body, headers={"content-type": "application/json"}))
+    assert AiReader("test-key", anthropic.DefaultHttpxClient(transport=transport)).read("hello") is None
+
+
 def test_m9_without_a_key_there_is_no_ai():
     assert AiReader("").read("hello") is None
 

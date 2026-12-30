@@ -107,6 +107,15 @@ def test_t2_what_visitors_type_is_not_in_the_log(app, caplog):
     assert "secret" not in caplog.text and "xxxx" not in caplog.text
 
 
+def test_t2_a_broken_request_is_not_repeated_or_logged(app, caplog):
+    caplog.set_level(logging.DEBUG)
+    web = TestClient(app, raise_server_exceptions=False)
+    for body in ('{"text": "my secret \\ud800"}', '{"text": "my secret", "demo": {"started": NaN}}', '{"text": ["my secret"]}'):
+        answer = web.post("/api/try/message", content=body, headers={"content-type": "application/json"})
+        assert answer.status_code == 422, body
+        assert "secret" not in answer.text and "secret" not in caplog.text
+
+
 def test_t5_200_letters_a_message(app):
     visitor = Visitor(app)
     assert visitor.send("x" * 200).status_code == 200

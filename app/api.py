@@ -5,6 +5,7 @@ Start it with: uvicorn app.api:create_app --factory
 
 import json
 import os
+import re
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -12,7 +13,8 @@ from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
@@ -74,12 +76,12 @@ class DemoWaiting(BaseModel):
     time: AwareDatetime
     feet: Feet | None = None
     litres: Litres | None = None
-    question: Literal["confirm", "litres", "tap"] = "confirm"
+    question: Literal["confirm", "litres", "tap", "level"] = "confirm"
     private: bool = False
 
     @model_validator(mode="after")
     def has_its_number(self):
-        if self.question != "litres":
+        if self.question not in ("litres", "level"):
             DemoEvent(kind=self.kind, time=self.time, feet=self.feet, litres=self.litres)
         return self
 
@@ -136,6 +138,11 @@ def create_app(settings=None, clock=utc_now, ask_ai=None, whatsapp=None, mail=No
     if database_url:
         with database.connect(database_url) as db:
             database.create_tables(db)
+
+    @app.exception_handler(RequestValidationError)
+    async def wrong_request(request, error):
+        """T2: the usual answer repeats what was sent. This one does not."""
+        return JSONResponse({"detail": "This request is not valid."}, status_code=422)
 
     @app.middleware("http")
     async def add_headers(request, call_next):
@@ -241,7 +248,7 @@ def tank_accuracy(db, building):
 
 
 def load_building(database_url, code):
-    if not database_url:
+    if not database_url or not re.fullmatch(r"[\w-]{1,64}", code, re.ASCII):
         return None, []
     with database.connect(database_url) as db:
         building = database.find_building(db, code)

@@ -17,9 +17,11 @@ def main_line(forecast, language="en"):
     if forecast.ask_level:
         return MainLine("new_level", say(language, "new_level"), [why_a_new_level(forecast, language)])
     if forecast.finished:
-        return MainLine("finished", finished_text(forecast, language), booking_details(forecast, language))
+        details = booking_details(forecast, language) + small_sump_details(forecast, language)
+        return MainLine("finished", finished_text(forecast, language), details)
     if forecast.booking:
         details = booking_details(forecast, language) + run_out_details(forecast, language)
+        details += small_sump_details(forecast, language)
         return MainLine("booked", expected_text("booked", forecast, language), details)
     if not forecast.run_out:
         return MainLine("not_enough", say(language, "not_enough"), missing_details(forecast, language))
@@ -88,8 +90,13 @@ def run_out_details(forecast, language):
 
 
 def why_this_time(forecast, language):
-    """F11 and F14: why we ask to book this early."""
-    hours = round(forecast.delay_hours)
-    if forecast.run_out.small_sump:
-        return [say(language, "small_sump", full=round(forecast.run_out.full_sump_hours), hours=hours)]
-    return [say(language, "delay", hours=hours)]
+    """F11: why we ask to book this early."""
+    return small_sump_details(forecast, language) or [say(language, "delay", hours=round(forecast.delay_hours))]
+
+
+def small_sump_details(forecast, language):
+    """F14 and D2: needed whenever the "book by" mark is at the top."""
+    run_out = forecast.run_out
+    if not run_out or not run_out.small_sump:
+        return []
+    return [say(language, "small_sump", full=round(run_out.full_sump_hours), hours=round(forecast.delay_hours))]

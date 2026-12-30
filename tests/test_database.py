@@ -67,7 +67,8 @@ def test_residents_see_the_main_screen_with_the_private_link(db):
     assert answer.json()["screen"]["text"] == "Book by 12:00 AM tomorrow"
     assert "Test house" not in answer.text  # S8: the building is not named
     assert "noindex" in answer.headers["x-robots-tag"]
-    assert web.get("/api/buildings/wrong-code").status_code == 404
+    for wrong in ("wrong-code", "%00", "é", "a" * 1_000):
+        assert web.get(f"/api/buildings/{wrong}").status_code == 404
     assert web.get("/api/health").json() == {"ok": True, "database": True}
 
 
