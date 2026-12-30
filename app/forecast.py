@@ -214,7 +214,8 @@ class RunOut:
     book_by: datetime
     book_now: bool
     book_by_litres: float  # D2: the "book by" mark in the drawing
-    small_sump: bool  # F14
+    full_sump_hours: float  # F14: how long a full sump lasts
+    small_sump: bool
     tap_covers_use: bool  # F12
     days_with_tap: float | None
 
@@ -326,6 +327,7 @@ def find_run_out(litres, sump, use, delay_hours, tap_per_day, now):
     earliest = round_down(now + timedelta(days=usable / use.high))
     latest = round_down(now + timedelta(days=usable / use.low))
     book_by_litres = sump.pump_limit_litres + use.typical * hours_needed / 24
+    full_sump_hours = sump.usable(sump.full_litres) / use.typical * 24
     tap_covers_use = tap_per_day is not None and tap_per_day >= use.typical
     return RunOut(
         hours_left=hours_left,
@@ -335,7 +337,8 @@ def find_run_out(litres, sump, use, delay_hours, tap_per_day, now):
         book_by=book_by,
         book_now=book_by <= now,
         book_by_litres=min(book_by_litres, sump.full_litres),
-        small_sump=book_by_litres > sump.full_litres,
+        full_sump_hours=full_sump_hours,
+        small_sump=full_sump_hours < hours_needed,
         tap_covers_use=tap_covers_use,
         days_with_tap=None if tap_per_day is None or tap_covers_use else usable / (use.typical - tap_per_day),
     )
