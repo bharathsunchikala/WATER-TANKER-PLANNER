@@ -5,10 +5,10 @@ import type { Texts } from "./texts";
 
 const ACT_NOW = ["book_now", "finished"];
 
-type Props = { screen: Screen; label: string; t: Texts; children?: ReactNode };
+type Props = { screen: Screen; label: string; warning?: string; t: Texts; children?: ReactNode };
 
 // The question, the answer, and the sump below the ground. The chat box goes between the drawing and the details.
-export function Scene({ screen, label, t, children }: Props) {
+export function Scene({ screen, label, warning, t, children }: Props) {
   const answer = useRef<HTMLDivElement>(null);
   const water = screen.sump.feet;
 
@@ -26,6 +26,11 @@ export function Scene({ screen, label, t, children }: Props) {
             {screen.text.replace(/ (AM|PM)/g, "\u00a0$1")}
           </p>
           <p className="label">{label}</p>
+          {warning && (
+            <p className="warning" role="status">
+              {warning}
+            </p>
+          )}
         </div>
       </div>
       <div className="earth">

@@ -1,5 +1,6 @@
 import { type PointerEvent, useState } from "react";
 import type { Language } from "./api";
+import { monthName, number } from "./format";
 import data from "./tankerData.json";
 import { type TankerTexts, tankerTexts } from "./tankerTexts";
 
@@ -9,17 +10,9 @@ type Known = { month: string; booked: number; delivered: number };
 const months: Month[] = data.months;
 const hasNumbers = (month: Month): month is Known => month.booked !== null && month.delivered !== null;
 
-const locale = { en: "en-IN", te: "te-IN", hi: "hi-IN" };
 const share = (part: number, whole: number) => (part / whole) * 100;
-
-// D5: numbers in Indian style, like 3,39,508, with the digits 0 to 9 in every language
-const number = (value: number) => value.toLocaleString("en-IN");
-const percent = (value: number) => `${value.toFixed(1)}%`;
-
-function monthName(month: string, language: Language, length: "long" | "short" = "long") {
-  const [year, number] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat(`${locale[language]}-u-nu-latn`, { month: length, year: "numeric" }).format(new Date(year, number - 1, 1));
-}
+// Never 100.0% when some tankers did not come
+const percent = (value: number) => `${(value < 100 ? Math.min(value, 99.9) : value).toFixed(1)}%`;
 
 // Public data about tankers (SPEC.md, section 10). It has no prices, delays or reasons, and the page says so.
 export function TankersPage({ language }: { language: Language }) {
@@ -31,30 +24,20 @@ export function TankersPage({ language }: { language: Language }) {
 
       <h2>{t.areaTitle}</h2>
       <p>{t.areaIntro}</p>
-      <div className="wide-table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t.section}</th>
-              <th scope="col">{t.period}</th>
-              <th scope="col">{t.booked}</th>
-              <th scope="col">{t.delivered}</th>
-              <th scope="col">{t.share}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.sections.map((section) => (
-              <tr key={section.name}>
-                <th scope="row">{section.name}</th>
-                <td>{t.monthsOfPeriod(section.from, section.to, section.months)}</td>
-                <td>{number(section.booked)}</td>
-                <td>{number(section.delivered)}</td>
-                <td>{percent(share(section.delivered, section.booked))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {data.sections.map((section) => (
+        <section className="block" key={section.name}>
+          <h3>{section.name}</h3>
+          <p className="note">{t.monthsOfPeriod(section.from, section.to, section.months)}</p>
+          <dl>
+            <dt>{t.booked}</dt>
+            <dd>{number(section.booked)}</dd>
+            <dt>{t.delivered}</dt>
+            <dd>{number(section.delivered)}</dd>
+            <dt>{t.share}</dt>
+            <dd>{percent(share(section.delivered, section.booked))}</dd>
+          </dl>
+        </section>
+      ))}
       <p className="note">{t.areaNote}</p>
 
       <h2>{t.cityTitle}</h2>

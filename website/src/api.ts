@@ -22,16 +22,21 @@ export type Reply = Shown & { lines: string[]; choices: string[]; understood: bo
 
 export const newDemo: Demo = { started: null, added: [], waiting: null };
 
-// An error that carries a sentence for the visitor
-export class SpokenError extends Error {}
+export class SpokenError extends Error {} // carries a sentence for the visitor
+export class RefusedError extends Error {} // the server can't use what we sent
+export class MissingError extends Error {} // there is nothing at this address
+export class LoginError extends Error {} // the committee must log in first
 
-async function call<T>(path: string, body?: object): Promise<T> {
+export async function call<T>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
   const response = await fetch(path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body && JSON.stringify(body),
   });
   if (response.status === 429) throw new SpokenError((await response.json()).detail);
+  if (response.status === 422) throw new RefusedError();
+  if (response.status === 404) throw new MissingError();
+  if (response.status === 401) throw new LoginError();
   if (!response.ok) throw new Error(`The server answered ${response.status}`);
   return response.json();
 }

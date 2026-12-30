@@ -29,6 +29,8 @@ const en = {
   loading: "Measuring the water…",
   notLoaded: "The water level could not be loaded.",
   tryAgain: "Try again",
+  oldScreen: "No connection. This may be a few minutes old.",
+  startedAgain: "The demo started again, because 12 hours have passed. Please send your message once more.",
   noBuilding: "This link does not belong to a building. Ask your committee for the right one.",
   howTitle: "How it works",
   how: [
@@ -38,7 +40,11 @@ const en = {
   ],
   official: "This is a personal project, not an official HMWSSB service. It never books a tanker by itself.",
   privacy: "What you type here is not saved. Your copy of the demo stays in this browser.",
-  code: "See the code on GitHub",
+  code: "Code on GitHub",
+  morePages: "More pages",
+  accuracyLink: "How good are the forecasts?",
+  tankersLink: "Tanker bookings in Kondapur",
+  committeeLink: "Committee login",
 };
 
 export type Texts = typeof en;
@@ -63,6 +69,8 @@ const te: Texts = {
   loading: "నీటి మట్టం చూస్తోంది…",
   notLoaded: "నీటి మట్టం చూపించలేకపోయాము.",
   tryAgain: "మళ్లీ ప్రయత్నించండి",
+  oldScreen: "ఇంటర్నెట్ లేదు. ఇది కొన్ని నిమిషాల పాతది కావచ్చు.",
+  startedAgain: "12 గంటలు దాటడంతో డెమో మళ్లీ మొదలైంది. దయచేసి మీ సందేశాన్ని మళ్లీ పంపండి.",
   noBuilding: "ఈ లింక్ ఏ భవనానికీ చెందదు. సరైన లింక్ కోసం మీ కమిటీని అడగండి.",
   howTitle: "ఇది ఎలా పనిచేస్తుంది",
   how: [
@@ -72,7 +80,11 @@ const te: Texts = {
   ],
   official: "ఇది వ్యక్తిగత ప్రాజెక్ట్, HMWSSB అధికారిక సేవ కాదు. ఇది తనంతట తాను ట్యాంకర్ బుక్ చేయదు.",
   privacy: "మీరు ఇక్కడ రాసేది సేవ్ కాదు. మీ డెమో కాపీ ఈ బ్రౌజర్‌లోనే ఉంటుంది.",
-  code: "GitHub లో కోడ్ చూడండి",
+  code: "GitHub లో కోడ్",
+  morePages: "మరిన్ని పేజీలు",
+  accuracyLink: "అంచనాలు ఎంత సరిగ్గా ఉన్నాయి?",
+  tankersLink: "కొండాపూర్‌లో ట్యాంకర్ బుకింగ్‌లు",
+  committeeLink: "కమిటీ లాగిన్",
 };
 
 const hi: Texts = {
@@ -95,6 +107,8 @@ const hi: Texts = {
   loading: "पानी का स्तर देख रहे हैं…",
   notLoaded: "पानी का स्तर नहीं दिखा सके।",
   tryAgain: "फिर कोशिश करें",
+  oldScreen: "इंटरनेट नहीं है। यह कुछ मिनट पुराना हो सकता है।",
+  startedAgain: "12 घंटे बीत गए, इसलिए डेमो फिर से शुरू हुआ। कृपया अपना संदेश फिर से भेजें।",
   noBuilding: "यह लिंक किसी इमारत का नहीं है। सही लिंक अपनी कमेटी से माँगें।",
   howTitle: "यह कैसे काम करता है",
   how: [
@@ -104,7 +118,11 @@ const hi: Texts = {
   ],
   official: "यह एक निजी प्रोजेक्ट है, HMWSSB की सरकारी सेवा नहीं। यह खुद कभी टैंकर बुक नहीं करता।",
   privacy: "आप यहाँ जो लिखते हैं, वह सेव नहीं होता। डेमो की आपकी कॉपी इसी ब्राउज़र में रहती है।",
-  code: "GitHub पर कोड देखें",
+  code: "GitHub पर कोड",
+  morePages: "और पेज",
+  accuracyLink: "अनुमान कितने सही हैं?",
+  tankersLink: "कोंडापुर में टैंकर बुकिंग",
+  committeeLink: "कमेटी लॉगिन",
 };
 
 export const texts: Record<Language, Texts> = { en, te, hi };

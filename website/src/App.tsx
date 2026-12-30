@@ -1,9 +1,23 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Language } from "./api";
 import { BuildingPage } from "./BuildingPage";
 import { DemoPage } from "./DemoPage";
 import { recall, remember } from "./storage";
-import { languages, texts } from "./texts";
+import { languages, type Texts, texts } from "./texts";
+
+// These pages load only when someone opens them, so the first page stays small
+const AccuracyPage = lazy(() => import("./AccuracyPage").then((page) => ({ default: page.AccuracyPage })));
+const CommitteePage = lazy(() => import("./CommitteePage").then((page) => ({ default: page.CommitteePage })));
+const TankersPage = lazy(() => import("./TankersPage").then((page) => ({ default: page.TankersPage })));
+
+function Page({ path, language, t }: { path: string; language: Language; t: Texts }) {
+  const code = path.match(/^\/building\/([^/]+)/)?.[1];
+  if (code) return <BuildingPage code={code} language={language} t={t} />;
+  if (path === "/accuracy") return <AccuracyPage language={language} t={t} />;
+  if (path === "/tankers") return <TankersPage language={language} />;
+  if (path === "/committee") return <CommitteePage language={language} t={t} />;
+  return <DemoPage language={language} t={t} />;
+}
 
 export function App() {
   const [language, setLanguage] = useState<Language>(() => {
@@ -11,7 +25,7 @@ export function App() {
     return languages.some(({ code }) => code === saved) ? (saved as Language) : "en";
   });
   const t = texts[language];
-  const buildingCode = location.pathname.match(/^\/building\/([^/]+)/)?.[1];
+  const path = location.pathname.replace(/(.)\/$/, "$1");
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -32,13 +46,18 @@ export function App() {
           ))}
         </nav>
       </header>
-      {buildingCode ? <BuildingPage code={buildingCode} language={language} t={t} /> : <DemoPage language={language} t={t} />}
+      <Suspense fallback={<main className="notice" />}>
+        <Page path={path} language={language} t={t} />
+      </Suspense>
       <footer className="bottom">
-        <p>{t.official}</p>
-        {!buildingCode && <p>{t.privacy}</p>}
-        <p>
+        <nav aria-label={t.morePages}>
+          <a href="/accuracy">{t.accuracyLink}</a>
+          <a href="/tankers">{t.tankersLink}</a>
+          <a href="/committee">{t.committeeLink}</a>
           <a href="https://github.com/bharathsunchikala/WATER-TANKER-PLANNER">{t.code}</a>
-        </p>
+        </nav>
+        <p>{t.official}</p>
+        {path === "/" && <p>{t.privacy}</p>}
       </footer>
     </>
   );

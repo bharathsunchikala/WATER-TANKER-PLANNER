@@ -67,7 +67,7 @@ def admin_pages(database_url, clock):
     def login(sent: Login, request: Request, response: Response):
         now = clock()
         if not limits.may_send(request.client.host, now):
-            raise HTTPException(429)
+            raise HTTPException(429, "Too many tries. Please wait an hour.")
         with database.connect(database_url) as db:
             building = database.find_login(db, sent.login)
             if not password_is_right(sent.password, building and building.password_hash):

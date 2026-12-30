@@ -1,4 +1,11 @@
 # Caddy answers the internet, gets the HTTPS certificate by itself, and passes requests to the app
+{
+	# When the app is down, Caddy would log visitors' addresses and private links
+	log default {
+		exclude http.log.error
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
