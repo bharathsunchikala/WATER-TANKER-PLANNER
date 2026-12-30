@@ -1,6 +1,6 @@
-# NeeruCast: what we build and the rules
+# Water Tanker Planner: what we build and the rules
 
-NeeruCast tells an apartment when its water will finish and by when it must book a tanker. *Neeru* means water in Telugu.
+Water Tanker Planner tells an apartment when its water will finish and by when it must book a tanker.
 
 Version 1, 30 December 2026. When a rule changes, change it here first, then in the tests, then in the code. Rules have numbers (F1, M1 and so on) so that tests and reviews can point to them.
 
@@ -141,7 +141,7 @@ Use the first line in this table that is true.
 - **A3.** The baseline says "people will use the same as on the last counted day".
 - **A4.** Compare each forecast with the real reading closest to 24 or 48 hours later, if it is within 3 hours of that time. Work out the prediction for the exact time of that reading.
 - **A5.** Add known water that came in between (tankers, measured tap water) to both predictions. If unknown water came in, leave that comparison out, and show how many were left out.
-- **A6.** For 24 and 48 hours, show the number of comparisons, the average error in litres and as a share of the sump for both, and how often NeeruCast was closer.
+- **A6.** For 24 and 48 hours, show the number of comparisons, the average error in litres and as a share of the sump for both, and how often Water Tanker Planner was closer.
 - **A7.** With fewer than 10 comparisons, say "too early to judge". If the baseline does better, say so.
 - **A8.** Readings noted on paper before the app was live can be loaded later. The app replays them in order, and each forecast may use only readings from before its own time. The page labels these results "replayed".
 
@@ -182,7 +182,7 @@ Use the first line in this table that is true.
 - **S3.** Never show phone numbers publicly or in logs. Don't log message text either.
 - **S4.** Delete data on request, by the message "delete my data" or through the committee. This removes the person's name, number and messages. Water levels stay, because they are about the building.
 - **S5.** Secrets go in `.env`, which is never committed. `.env.example` lists their names without the values. The code must never print a secret, and GitHub Actions runs a secret scan.
-- **S6.** The AI key is `NEERUCAST_LLM_KEY`, never `ANTHROPIC_API_KEY`. The code passes it to the AI library by name.
+- **S6.** The AI key is `WATER_TANKER_PLANNER_LLM_KEY`, never `ANTHROPIC_API_KEY`. The code passes it to the AI library by name.
 - **S7.** Admin pages need a login. There is one login per building, made with a command. There is no public sign-up. Passwords are stored only as a hash (a one-way code).
 - **S8.** Don't name the real building on the site without permission.
 
