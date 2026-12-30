@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.api import create_app
 from app.messages import Meaning
+from app.settings import Settings
 from tests.histories import after
 
 
@@ -50,7 +51,7 @@ def clock():
 
 @pytest.fixture
 def app(clock):
-    return create_app(ai_key="", database_url="", clock=clock)
+    return create_app(Settings(), clock)
 
 
 def text_of(response):
@@ -130,7 +131,7 @@ def test_t5_ai_reads_are_limited(clock):
         asked.append(text)
         return Meaning("booked")
 
-    app = create_app(ai_key="", database_url="", clock=clock, ask_ai=ai)
+    app = create_app(Settings(), clock, ask_ai=ai)
     visitor = Visitor(app)
     for number in range(7):
         answer = visitor.send(f"strange words {number}")

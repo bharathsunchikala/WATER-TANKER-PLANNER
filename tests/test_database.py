@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app import database, setup_building
 from app.api import create_app
 from app.forecast import Sump
+from app.settings import Settings
 from tests.database_help import URL, add_building, needs_database
 from tests.histories import SMALL_SUMP, after, arrived, booked, finished, level, steady_history, tap
 
@@ -60,7 +61,7 @@ def test_residents_see_the_main_screen_with_the_private_link(db):
     building = add_building(db)
     database.save_events(db, building.id, steady_history(SMALL_SUMP, 8_000, 2_000))
     db.commit()
-    web = TestClient(create_app(ai_key="", database_url=URL, clock=lambda: after(0)))
+    web = TestClient(create_app(Settings(database_url=URL), clock=lambda: after(0)))
     answer = web.get(f"/api/buildings/{building.code}?language=en")
     assert answer.status_code == 200
     assert answer.json()["screen"]["text"] == "Book by 12:00 AM tomorrow"

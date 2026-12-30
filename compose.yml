@@ -16,10 +16,22 @@ services:
 
   app:
     build: .
+    image: water-tanker-planner
     restart: unless-stopped
-    environment:
+    environment: &settings
       DATABASE_URL: postgresql://planner:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db/planner
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
       WATER_TANKER_PLANNER_LLM_KEY: ${WATER_TANKER_PLANNER_LLM_KEY:-}
+      WHATSAPP_KEY: ${WHATSAPP_KEY:-}
+      WHATSAPP_KEY_ENDS: ${WHATSAPP_KEY_ENDS:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      MAIL_SERVER: ${MAIL_SERVER:-}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SENDER: ${MAIL_SENDER:-}
     depends_on:
       db: { condition: service_healthy }
     healthcheck:
@@ -27,6 +39,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+
+  hourly: # sends the alerts
+    image: water-tanker-planner
+    command: ["python", "-m", "app.hourly"]
+    restart: unless-stopped
+    environment: *settings
+    depends_on:
+      app: { condition: service_healthy }
 
   db:
     image: postgres:18.7

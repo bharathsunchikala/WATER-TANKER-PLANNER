@@ -52,9 +52,9 @@ class Person:
             object.__setattr__(self, "waiting", Waiting(**(self.waiting | {"time": time})))
 
 
-def connect(url):
+def connect(url, autocommit=False):
     """A connection. Used with `with`, it saves at the end, or undoes everything after an error."""
-    return psycopg.connect(url, connect_timeout=5)
+    return psycopg.connect(url, connect_timeout=5, autocommit=autocommit)
 
 
 def create_tables(db):

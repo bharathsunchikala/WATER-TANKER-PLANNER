@@ -16,7 +16,8 @@ ONE_HOUR = timedelta(hours=1)
 
 
 class Limits:
-    def __init__(self):
+    def __init__(self, ai_reads=AI_READS_A_DAY, ai_reads_for_all=AI_READS_A_DAY_FOR_ALL):
+        self.most_ai_reads, self.most_ai_reads_for_all = ai_reads, ai_reads_for_all
         self.lock = Lock()  # several requests can come at the same moment
         self.messages = defaultdict(list)  # visitor -> times of the messages in the last hour
         self.cleaned = None
@@ -44,7 +45,7 @@ class Limits:
             today = now.astimezone(INDIA).date()
             if today != self.ai_day:
                 self.ai_day, self.ai_reads = today, Counter()
-            if self.ai_reads[visitor] >= AI_READS_A_DAY or self.ai_reads.total() >= AI_READS_A_DAY_FOR_ALL:
+            if self.ai_reads[visitor] >= self.most_ai_reads or self.ai_reads.total() >= self.most_ai_reads_for_all:
                 return False
             self.ai_reads[visitor] += 1
             return True

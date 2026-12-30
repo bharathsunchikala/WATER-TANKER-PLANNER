@@ -3,13 +3,15 @@
 Start it with: uvicorn app.api:create_app --factory
 """
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
@@ -18,10 +20,15 @@ from app.ai_reader import AiReader
 from app.conversation import Waiting, reply_to
 from app.demo import DEMO_SUMP, demo_events
 from app.forecast import Event, make_forecast
-from app.limits import Limits
+from app.hourly import tell_owner_whatsapp_is_down
+from app.limits import AI_READS_A_DAY_FOR_ALL, Limits
+from app.mail import Mail
 from app.messages import BIGGEST_TANKER, SMALLEST_TANKER
 from app.screen import make_screen
+from app.settings import from_environment
 from app.texts import say
+from app.watchman import answer_message
+from app.whatsapp import WhatsApp, read_messages, signature_is_right
 
 WEBSITE = Path(__file__).parent.parent / "website" / "dist"
 DEMO_LASTS = timedelta(hours=12)  # after that, the visitor's copy starts again
@@ -111,12 +118,15 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-def create_app(ai_key=None, database_url=None, clock=utc_now, ask_ai=None):
-    """The whole app. Without arguments, the settings come from the environment."""
-    ai_key = os.environ.get("WATER_TANKER_PLANNER_LLM_KEY", "") if ai_key is None else ai_key
-    database_url = os.environ.get("DATABASE_URL", "") if database_url is None else database_url
-    ask_ai = ask_ai or (AiReader(ai_key).read if ai_key else None)
+def create_app(settings=None, clock=utc_now, ask_ai=None, whatsapp=None, mail=None):
+    """The whole app. The tests pass pretend parts, and the server passes nothing."""
+    settings = settings or from_environment(os.environ)
+    database_url = settings.database_url
+    ask_ai = ask_ai or AiReader(settings.ai_key).read
+    whatsapp = whatsapp or WhatsApp(settings.whatsapp_key, settings.whatsapp_phone_number_id)
+    mail = mail or Mail(settings.mail_server, settings.mail_user, settings.mail_password, settings.mail_sender)
     limits = Limits()
+    whatsapp_limits = Limits(AI_READS_A_DAY_FOR_ALL, AI_READS_A_DAY_FOR_ALL)  # T5: WhatsApp has its own limit
     app = FastAPI(title="Water Tanker Planner", docs_url=None, redoc_url=None, openapi_url=None)
     if database_url:
         with database.connect(database_url) as db:
@@ -148,7 +158,7 @@ def create_app(ai_key=None, database_url=None, clock=utc_now, ask_ai=None):
             raise HTTPException(429, say(sent.language, "too_many"))
 
         def ask_ai_within_limits(text):
-            return ask_ai(text) if ask_ai and text.strip() and limits.may_ask_ai(visitor, now) else None
+            return ask_ai(text) if text.strip() and limits.may_ask_ai(visitor, now) else None
 
         demo = current_demo(sent.demo, now)
         waiting = Waiting(**demo.waiting.model_dump()) if demo.waiting else None
@@ -166,6 +176,35 @@ def create_app(ai_key=None, database_url=None, clock=utc_now, ask_ai=None):
         if not building:
             raise HTTPException(404)
         return {"screen": make_screen(make_forecast(events, building.sump, clock()), building.sump, language)}
+
+    @app.get("/api/whatsapp")
+    def meta_checks_the_address(request: Request):
+        sent, expected = request.query_params.get("hub.verify_token"), settings.whatsapp_verify_token
+        if not expected or sent != expected:
+            raise HTTPException(403)
+        return PlainTextResponse(request.query_params.get("hub.challenge", ""))
+
+    @app.post("/api/whatsapp")
+    async def whatsapp_delivery(request: Request):
+        """W2: only Meta knows the signature. An error here makes Meta send the message again later."""
+        body = await request.body()
+        if not signature_is_right(body, request.headers.get("X-Hub-Signature-256"), settings.whatsapp_app_secret):
+            raise HTTPException(403)
+        for message in read_messages(json.loads(body)):
+            await run_in_threadpool(answer_on_whatsapp, message)
+        return {"ok": True}
+
+    def answer_on_whatsapp(message):
+        now = clock()
+
+        def ask_ai_within_limits(text):
+            return ask_ai(text) if text.strip() and whatsapp_limits.may_ask_ai("whatsapp", now) else None
+
+        with database.connect(database_url) as db:
+            lines = answer_message(db, message, ask_ai_within_limits)
+        if lines and not whatsapp.send(message.user_id, lines):
+            with database.connect(database_url) as db:
+                tell_owner_whatsapp_is_down(db, settings, mail, now)
 
     if WEBSITE.exists():
         serve_website(app)
