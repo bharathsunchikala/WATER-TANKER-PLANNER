@@ -13,6 +13,7 @@ from app.forecast import (
     daily_use,
     find_gaps,
     is_good_gap,
+    make_forecast,
     recent_days,
     use_by_day,
 )
@@ -199,3 +200,352 @@ def test_f6_use_only_the_last_7_counted_days():
 def test_f6_use_no_day_older_than_14_days():
     by_day = {date(2026, 12, 1): 9_000, date(2026, 12, 2): 10_000, date(2026, 12, 3): 11_000}
     assert recent_days(by_day, today=date(2026, 12, 16)) == [10_000, 11_000]
+
+
+# Histories for the rules below. They all end at midnight on 14 December, which is after(0).
+
+
+def steady_history(sump, litres, use_per_day, delay=None):
+    """The same level every midnight for 5 days, because a tanker replaces what was used."""
+    events = []
+    for hours in range(-120, 1, 24):
+        if delay:
+            events.append(booked(hours - delay))
+        events.append(arrived(hours, use_per_day))
+        events.append(level(hours, sump.feet(litres)))
+    return events
+
+
+def changing_history(uses, litres_now):
+    """One reading every midnight, with a different use on each day."""
+    hours, litres = -24 * len(uses), litres_now + sum(uses)
+    events = [big_level(hours, litres)]
+    for use in uses:
+        hours, litres = hours + 24, litres - use
+        events.append(big_level(hours, litres))
+    return events
+
+
+def demo_forecast(feet):
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(feet), 12_000, delay=30)
+    return make_forecast(history, DEMO_SUMP, after(0))
+
+
+# F7: not enough data
+
+
+def test_f7_four_readings_are_not_enough():
+    forecast = make_forecast(changing_history([12_000] * 3, 50_000), BIG_SUMP, after(0))
+    assert (forecast.readings_missing, forecast.days_missing) == (1, 0)
+    assert forecast.run_out is None
+
+
+def test_f7_one_reading_a_day_with_tap_water_every_day_is_not_enough():
+    events = []
+    for day in range(10):
+        events += [tap(day * 24 + 6), level(day * 24 + 8, 5)]
+    forecast = make_forecast(events, SMALL_SUMP, after(9 * 24 + 8))
+    assert (forecast.readings_missing, forecast.days_missing) == (0, 3)
+    assert forecast.run_out is None
+
+
+def tap_every_day(days):
+    """Readings before and after tap water every day: 6 am, tap water, 8 am."""
+    events = []
+    for day in range(days):
+        events += [level(day * 24 + 6, 3), tap(day * 24 + 6.5), level(day * 24 + 8, 5.5)]
+    return events
+
+
+def test_f7_readings_before_and_after_tap_water_give_a_forecast_on_day_5():
+    on_day_4 = make_forecast(tap_every_day(4), SMALL_SUMP, after(3 * 24 + 8))
+    on_day_5 = make_forecast(tap_every_day(5), SMALL_SUMP, after(4 * 24 + 8))
+    assert (on_day_4.run_out, on_day_4.days_missing) == (None, 1)
+    assert on_day_5.run_out is not None
+
+
+def test_f7_no_messages_at_all():
+    forecast = make_forecast([], SMALL_SUMP, after(0))
+    assert (forecast.readings_missing, forecast.days_missing, forecast.litres) == (5, 3, None)
+
+
+def test_f7_the_same_level_every_day_is_not_enough():
+    events = [level(day * 24, 4) for day in range(8)]
+    forecast = make_forecast(events, SMALL_SUMP, after(7 * 24))
+    assert (forecast.run_out, forecast.days_missing) == (None, 3)
+
+
+# F8: level now
+
+
+def test_f8_typical_use_since_the_last_reading_is_taken_off():
+    history = steady_history(BIG_SUMP, 100_000, 12_000)
+    assert make_forecast(history, BIG_SUMP, after(6)).litres == pytest.approx(97_000)
+
+
+def test_f8_a_tanker_since_the_last_reading_is_added():
+    history = steady_history(BIG_SUMP, 100_000, 12_000) + [arrived(3, 10_000)]
+    assert make_forecast(history, BIG_SUMP, after(6)).litres == pytest.approx(107_000)
+
+
+def test_f8_never_above_full():
+    history = steady_history(SMALL_SUMP, 8_000, 4_800) + [arrived(5, 10_000)]
+    assert make_forecast(history, SMALL_SUMP, after(5)).litres == pytest.approx(10_000)
+    assert make_forecast(history, SMALL_SUMP, after(10)).litres == pytest.approx(9_000)
+
+
+def test_f8_never_below_where_the_pump_stops():
+    history = steady_history(SMALL_SUMP, 5_000, 4_800)
+    assert make_forecast(history, SMALL_SUMP, after(40)).litres == pytest.approx(1_000)
+
+
+def test_f8_a_tanker_after_the_water_finished_starts_from_where_the_pump_stops():
+    history = steady_history(SMALL_SUMP, 5_000, 4_800) + [finished(10), arrived(30, 5_000)]
+    assert make_forecast(history, SMALL_SUMP, after(35)).litres == pytest.approx(1_000 + 5_000 - 1_000)
+
+
+def test_f8_without_a_typical_use_the_level_is_the_last_reading():
+    forecast = make_forecast([level(0, 3), arrived(2, 2_000)], SMALL_SUMP, after(5))
+    assert forecast.litres == pytest.approx(7_000)
+
+
+def test_f8_tap_water_after_the_last_reading_means_ask_for_the_level():
+    history = steady_history(SMALL_SUMP, 5_000, 4_800) + [tap(2)]
+    forecast = make_forecast(history, SMALL_SUMP, after(3))
+    assert (forecast.ask_level, forecast.litres, forecast.run_out) == ("tap", None, None)
+
+
+def test_f8_a_reading_over_48_hours_old_means_ask_for_the_level():
+    history = steady_history(BIG_SUMP, 100_000, 12_000)
+    assert make_forecast(history, BIG_SUMP, after(48)).ask_level is None
+    forecast = make_forecast(history, BIG_SUMP, after(48.1))
+    assert (forecast.ask_level, forecast.litres, forecast.run_out) == ("old", None, None)
+
+
+# F9: run-out time
+
+
+def test_f9_the_range_goes_from_high_use_to_low_use():
+    # The quartiles are 11,000 and 13,000 litres. 200,000 / 10 = 20,000 litres are out of reach.
+    history = changing_history([10_000, 14_000, 12_000, 11_000, 13_000], 20_000 + 33_000)
+    run_out = make_forecast(history, BIG_SUMP, after(0)).run_out
+    assert (run_out.earliest, run_out.latest) == (after(60.5), after(72))  # 60.9 hours, rounded down
+
+
+def test_f9_never_one_exact_time():
+    history = steady_history(BIG_SUMP, 50_000, 12_000)
+    run_out = make_forecast(history, BIG_SUMP, after(0)).run_out
+    assert (run_out.earliest, run_out.latest) == (after(60), after(60.5))
+
+
+# F10: delivery delay
+
+
+def deliveries(*delays):
+    """One delivery after the other, with these delays in hours."""
+    events, hours = [], 0
+    for delay in delays:
+        events += [booked(hours), arrived(hours + delay, 5_000)]
+        hours += delay + 1
+    return events
+
+
+def delay_after(*events, now=5_000):
+    return make_forecast(events, SMALL_SUMP, after(now)).delay_hours
+
+
+def test_f10_four_deliveries_are_too_few_so_the_delay_stays_48_hours():
+    assert delay_after(*deliveries(10, 12, 20, 40)) == 48
+
+
+def test_f10_from_five_deliveries_on_use_the_upper_quartile():
+    assert delay_after(*deliveries(10, 12, 20, 40, 44)) == pytest.approx(40)
+
+
+def test_f10_use_only_the_last_10_deliveries():
+    assert delay_after(*deliveries(90, 90, 90, *[20] * 10)) == pytest.approx(20)
+
+
+def test_f10_an_arrival_belongs_to_the_oldest_open_booking():
+    # Two tankers are on the way at the same time, and each one takes 30 hours
+    events = []
+    for start in range(0, 500, 50):
+        events += [booked(start), booked(start + 10)]
+        events += [arrived(start + 30, 5_000), arrived(start + 40, 5_000)]
+    assert delay_after(*events) == pytest.approx(30)
+
+
+def test_f10_a_booking_with_no_arrival_in_7_days_is_not_counted():
+    lost = booked(-200)
+    assert delay_after(lost, *deliveries(10, 10, 10, 10, 10)) == pytest.approx(10)
+
+
+def test_f10_an_arrival_without_a_booking_is_not_counted():
+    assert make_forecast([arrived(0, 5_000)], SMALL_SUMP, after(1)).deliveries == 0
+
+
+# F11: book-by time
+
+
+def test_f11_60_hours_left_and_a_48_hour_delay_means_book_now():
+    history = steady_history(BIG_SUMP, 20_000 + 30_000, 12_000)
+    run_out = make_forecast(history, BIG_SUMP, after(0)).run_out
+    assert run_out.hours_left == pytest.approx(60)
+    assert run_out.book_now
+
+
+def test_f11_demo_building_at_6_feet():
+    run_out = demo_forecast(6).run_out
+    assert (round(run_out.hours_left, 1), round(run_out.hours_to_book, 1)) == (70.7, 28.7)
+    assert run_out.book_by == after(28.5)  # rounded down to the half hour
+    assert not run_out.book_now
+
+
+def test_f11_demo_building_at_4_feet():
+    run_out = demo_forecast(4).run_out
+    assert (round(run_out.hours_left, 1), round(run_out.hours_to_book, 1)) == (43.5, 1.5)
+
+
+def test_f11_demo_building_at_4_feet_plus_a_10000_litre_tanker():
+    a_minute = 1 / 60
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(4), 12_000, delay=30) + [arrived(a_minute, 10_000)]
+    run_out = make_forecast(history, DEMO_SUMP, after(a_minute)).run_out
+    assert (round(run_out.hours_left, 1), round(run_out.hours_to_book, 1)) == (63.5, 21.5)
+
+
+def test_f11_a_book_by_time_that_has_passed_means_book_now():
+    assert demo_forecast(3).run_out.book_now
+
+
+def test_f11_never_show_a_book_by_time_that_has_passed():
+    # At 4 feet the exact time is 1:29 am. At 1:10 am it rounds down to 1:00 am, which is gone.
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(4), 12_000, delay=30)
+    run_out = make_forecast(history, DEMO_SUMP, after(1 + 10 / 60)).run_out
+    assert run_out.hours_to_book > 0
+    assert run_out.book_now
+
+
+# F12: if tap water comes as usual
+
+
+def history_with_tap(tap_days, tap_litres):
+    """500 litres used every hour for 7 days. On the last few days, tap water comes at 6:30 am."""
+    litres, events = 100_000, [big_level(0, 100_000)]
+    for days_ago in range(1, 8):
+        midnight = -24 * days_ago
+        if days_ago <= tap_days:
+            at_8_am = litres + 16 * 500
+            at_6_am = at_8_am + 2 * 500 - tap_litres
+            events += [big_level(midnight + 6, at_6_am), tap(midnight + 6.5), big_level(midnight + 8, at_8_am)]
+            litres = at_6_am + 6 * 500
+        else:
+            litres += 24 * 500
+        events.append(big_level(midnight, litres))
+    return events
+
+
+def test_f12_the_line_needs_3_measured_supplies():
+    two = make_forecast(history_with_tap(2, 8_000), BIG_SUMP, after(0)).run_out
+    three = make_forecast(history_with_tap(3, 8_000), BIG_SUMP, after(0)).run_out
+    assert two.days_with_tap is None
+    # Measured: 8,000 came and 1,000 was used meanwhile. So 3 x 7,000 / 7 = 3,000 a day.
+    assert three.days_with_tap == pytest.approx(80_000 / (12_000 - 3_000), rel=0.01)
+
+
+def test_f12_the_book_by_time_does_not_count_on_tap_water():
+    run_out = make_forecast(history_with_tap(3, 8_000), BIG_SUMP, after(0)).run_out
+    assert run_out.hours_left == pytest.approx(80_000 / 12_000 * 24, rel=0.01)
+
+
+def test_f12_say_so_when_tap_water_covers_the_whole_use():
+    run_out = make_forecast(history_with_tap(7, 14_000), BIG_SUMP, after(0)).run_out
+    assert run_out.tap_covers_use
+    assert run_out.days_with_tap is None
+
+
+def test_f12_tap_water_with_readings_over_4_hours_apart_is_not_measured():
+    events = steady_history(BIG_SUMP, 100_000, 12_000)
+    for hours in (-90, -66, -42):
+        events += [big_level(hours, 95_000), tap(hours + 1), big_level(hours + 4.1, 99_000)]
+    run_out = make_forecast(events, BIG_SUMP, after(0)).run_out
+    assert (run_out.days_with_tap, run_out.tap_covers_use) == (None, False)
+
+
+# F13: tanker on the way
+
+
+def test_f13_show_when_the_booked_tanker_is_expected():
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30) + [booked(1)]
+    booking = make_forecast(history, DEMO_SUMP, after(2)).booking
+    assert booking.expected == after(31)
+    assert not booking.late
+
+
+def test_f13_warn_if_the_water_may_finish_first():
+    at_6_feet = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30) + [booked(1)]
+    at_2_feet = steady_history(DEMO_SUMP, DEMO_SUMP.litres(2), 12_000, delay=30) + [booked(1)]
+    assert not make_forecast(at_6_feet, DEMO_SUMP, after(2)).may_finish_first
+    assert make_forecast(at_2_feet, DEMO_SUMP, after(2)).may_finish_first
+
+
+def test_f13_ask_if_the_tanker_came_when_it_is_12_hours_late():
+    events = [booked(0)]
+    assert not make_forecast(events, SMALL_SUMP, after(48 + 11.9)).booking.late
+    assert make_forecast(events, SMALL_SUMP, after(48 + 12)).booking.late
+
+
+def test_f13_an_arrival_closes_the_booking():
+    assert make_forecast([booked(0), arrived(20, 5_000)], SMALL_SUMP, after(21)).booking is None
+
+
+def test_f13_after_7_days_a_booking_is_no_longer_open():
+    assert make_forecast([booked(0)], SMALL_SUMP, after(7 * 24)).booking is not None
+    assert make_forecast([booked(0)], SMALL_SUMP, after(7 * 24 + 1)).booking is None
+
+
+# F14: small sump
+
+
+def test_f14_a_full_small_sump_can_still_mean_book_now():
+    history = steady_history(SMALL_SUMP, 10_000, 5_000)
+    run_out = make_forecast(history, SMALL_SUMP, after(0)).run_out
+    assert run_out.hours_left == pytest.approx(43.2)
+    assert run_out.book_now
+    assert run_out.small_sump
+
+
+def test_f14_the_demo_sump_is_not_small():
+    assert not demo_forecast(6).run_out.small_sump
+
+
+# The history itself
+
+
+def test_messages_can_come_in_any_order():
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30)
+    assert make_forecast(history[::-1], DEMO_SUMP, after(0)) == make_forecast(history, DEMO_SUMP, after(0))
+
+
+def test_messages_from_the_future_are_ignored():
+    history = steady_history(DEMO_SUMP, DEMO_SUMP.litres(6), 12_000, delay=30)
+    later = [level(5, 1), booked(6), tap(7)]
+    assert make_forecast(history + later, DEMO_SUMP, after(0)) == make_forecast(history, DEMO_SUMP, after(0))
+
+
+def test_water_finished_is_the_last_news_until_a_tanker_comes():
+    history = steady_history(SMALL_SUMP, 5_000, 4_800) + [finished(10)]
+    assert make_forecast(history, SMALL_SUMP, after(11)).finished
+    assert not make_forecast(history + [arrived(12, 5_000)], SMALL_SUMP, after(13)).finished
+
+
+# D2: the "book by" mark in the drawing
+
+
+def test_d2_the_book_by_mark_is_the_level_at_which_you_must_book():
+    # 5,437 litres out of reach, plus 42 hours at 500 litres an hour
+    assert round(demo_forecast(6).run_out.book_by_litres) == 5_437 + 21_000
+
+
+def test_d2_the_mark_stays_inside_a_small_sump():
+    history = steady_history(SMALL_SUMP, 10_000, 5_000)
+    assert make_forecast(history, SMALL_SUMP, after(0)).run_out.book_by_litres == 10_000

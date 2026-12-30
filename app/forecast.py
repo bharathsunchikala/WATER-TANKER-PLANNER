@@ -18,6 +18,19 @@ ONE_DAY = timedelta(days=1)
 GOOD_TIME_NEEDED = timedelta(hours=18)  # F5: a day counts from this much good time
 DAYS_TO_USE = 7  # F6
 OLDEST_DAY = 14  # F6: in days
+READINGS_NEEDED = 5  # F7
+DAYS_NEEDED = 3  # F7
+OLD_READING = timedelta(hours=48)  # F8
+FIRST_DELAY_HOURS = 48  # F10: used until there are enough deliveries
+DELIVERIES_NEEDED = 5  # F10
+DELIVERIES_TO_USE = 10  # F10
+BOOKING_EXPIRES = timedelta(days=7)  # F10
+SAFETY_HOURS = 12  # F11
+HALF_HOUR = timedelta(minutes=30)
+LAST_WEEK = timedelta(days=7)  # F12
+TAP_SUPPLIES_NEEDED = 3  # F12
+LONGEST_TAP_GAP = timedelta(hours=4)  # M6
+LATE_AFTER = timedelta(hours=12)  # F13
 
 
 def box_litres(length_ft, width_ft, depth_ft):
@@ -180,3 +193,194 @@ def daily_use(days):
     """F6: the median day, with the lower and upper quartile around it."""
     low, typical, high = quantiles(days, n=4, method="inclusive")
     return DailyUse(low, typical, high)
+
+
+@dataclass(frozen=True)
+class Booking:
+    """F13: a tanker that is on the way."""
+
+    expected: datetime
+    late: bool
+
+
+@dataclass(frozen=True)
+class RunOut:
+    """When the water finishes, and by when to book."""
+
+    hours_left: float  # at typical use
+    earliest: datetime  # F9: from here
+    latest: datetime  # F9: to here
+    hours_to_book: float  # F11: below 0 when it is too late
+    book_by: datetime
+    book_now: bool
+    book_by_litres: float  # D2: the "book by" mark in the drawing
+    small_sump: bool  # F14
+    tap_covers_use: bool  # F12
+    days_with_tap: float | None
+
+
+@dataclass(frozen=True)
+class Forecast:
+    """All the answers at one moment. None means "we can't know this now"."""
+
+    now: datetime
+    last_reading: Reading | None
+    ask_level: str | None  # F8: "old" or "tap" when we need a new level
+    finished: bool  # "water finished" was the last news
+    readings_missing: int  # F7
+    days_missing: int
+    delay_hours: float  # F10
+    deliveries: int
+    booking: Booking | None
+    may_finish_first: bool  # F13
+    litres: float | None  # F8: the level now
+    use: DailyUse | None
+    run_out: RunOut | None
+
+
+def why_ask_level(last, since_last, now):
+    """F8: the reason we need a new level, or None."""
+    if last and now - last.time > OLD_READING:
+        return "old"
+    if any(event.kind == "tap" for event in since_last):
+        return "tap"
+    return None
+
+
+def level_now(last, tankers, sump, use_per_day, now):
+    """F8: the last reading, minus the use since then, plus the tankers since then."""
+    litres, moment = last.litres, last.time
+    for tanker in tankers:
+        litres = after_use(litres, use_per_day, tanker.time - moment, sump) + tanker.litres
+        litres = min(litres, sump.full_litres)
+        moment = tanker.time
+    return after_use(litres, use_per_day, now - moment, sump)
+
+
+def after_use(litres, use_per_day, how_long, sump):
+    """F8: never below where the pump stops."""
+    return max(litres - use_per_day * (how_long / ONE_DAY), sump.pump_limit_litres)
+
+
+def match_deliveries(events):
+    """F10: give each arrival the oldest open booking. Returns the delays in hours, and what is still open."""
+    delays, waiting = [], []
+    for event in events:
+        if event.kind == "booked":
+            waiting.append(event.time)
+        elif event.kind == "arrived":
+            waiting = still_open(waiting, event.time)
+            if waiting:
+                delays.append((event.time - waiting.pop(0)) / timedelta(hours=1))
+    return delays, waiting
+
+
+def still_open(bookings, now):
+    return [booked for booked in bookings if now - booked <= BOOKING_EXPIRES]
+
+
+def delivery_delay(delays):
+    """F10: the hours within which 3 out of 4 tankers came."""
+    if len(delays) < DELIVERIES_NEEDED:
+        return FIRST_DELAY_HOURS
+    return quantiles(delays[-DELIVERIES_TO_USE:], n=4, method="inclusive")[2]
+
+
+def tanker_on_the_way(bookings, delay_hours, now):
+    """F13: the oldest open booking, or None."""
+    bookings = still_open(bookings, now)
+    if not bookings:
+        return None
+    expected = round_down(bookings[0] + timedelta(hours=delay_hours))
+    return Booking(expected, late=now >= expected + LATE_AFTER)
+
+
+def round_down(moment):
+    """F11: down to the half hour, in India time."""
+    moment = moment.astimezone(INDIA) + timedelta(seconds=1)  # decimals can end just under the half hour
+    return moment.replace(minute=moment.minute // 30 * 30, second=0, microsecond=0)
+
+
+def measured_tap(gap):
+    """M6: the litres of tap water in this gap, or None when we can't tell."""
+    if not gap.tap_came or gap.length > LONGEST_TAP_GAP:
+        return None
+    return max(-gap.used_litres, 0) or None
+
+
+def usual_tap(gaps, now):
+    """F12: tap water a day over the last 7 days, or None with too few measured supplies."""
+    recent = [gap for gap in gaps if now - gap.end.time <= LAST_WEEK]
+    supplies = [litres for gap in recent if (litres := measured_tap(gap))]
+    if len(supplies) < TAP_SUPPLIES_NEEDED:
+        return None
+    return sum(supplies) / 7
+
+
+def find_run_out(litres, sump, use, delay_hours, tap_per_day, now):
+    """F9, F11, F12 and F14: from the level now to the book-by time."""
+    usable = sump.usable(litres)
+    hours_left = usable / use.typical * 24
+    hours_needed = delay_hours + SAFETY_HOURS
+    book_by = round_down(now + timedelta(hours=hours_left - hours_needed))
+    earliest = round_down(now + timedelta(days=usable / use.high))
+    latest = round_down(now + timedelta(days=usable / use.low))
+    book_by_litres = sump.pump_limit_litres + use.typical * hours_needed / 24
+    tap_covers_use = tap_per_day is not None and tap_per_day >= use.typical
+    return RunOut(
+        hours_left=hours_left,
+        earliest=earliest,
+        latest=max(latest, earliest + HALF_HOUR),
+        hours_to_book=hours_left - hours_needed,
+        book_by=book_by,
+        book_now=book_by <= now,
+        book_by_litres=min(book_by_litres, sump.full_litres),
+        small_sump=book_by_litres > sump.full_litres,
+        tap_covers_use=tap_covers_use,
+        days_with_tap=None if tap_per_day is None or tap_covers_use else usable / (use.typical - tap_per_day),
+    )
+
+
+def in_time_order(events):
+    """At the same time, a reading comes last, because it already includes the new water."""
+    return sorted(events, key=lambda event: (event.time, event.kind in ("level", "finished")))
+
+
+def make_forecast(events, sump, now):
+    """All the answers at one moment. Messages from after that moment are ignored."""
+    events = in_time_order(event for event in events if event.time <= now)
+    readings = [reading for event in events if (reading := to_reading(event, sump))]
+    gaps = find_gaps(events, sump)
+    days = recent_days(use_by_day(gaps, sump), now.astimezone(INDIA).date())
+    enough = len(readings) >= READINGS_NEEDED and len(days) >= DAYS_NEEDED
+    use = daily_use(days) if enough else None
+
+    delays, bookings = match_deliveries(events)
+    delay_hours = delivery_delay(delays)
+    booking = tanker_on_the_way(bookings, delay_hours, now)
+
+    last = readings[-1] if readings else None
+    since_last = [event for event in events if last and event.time > last.time]
+    tankers = [event for event in since_last if event.kind == "arrived"]
+    ask_level = why_ask_level(last, since_last, now)
+    litres = run_out = None
+    if last and not ask_level:
+        litres = level_now(last, tankers, sump, use.typical if use else 0, now)
+        if use:
+            run_out = find_run_out(litres, sump, use, delay_hours, usual_tap(gaps, now), now)
+
+    return Forecast(
+        now=now,
+        last_reading=last,
+        ask_level=ask_level,
+        finished=bool(last and last.finished and not tankers),
+        readings_missing=max(READINGS_NEEDED - len(readings), 0),
+        days_missing=max(DAYS_NEEDED - len(days), 0),
+        delay_hours=delay_hours,
+        deliveries=len(delays),
+        booking=booking,
+        may_finish_first=bool(booking and run_out and run_out.earliest < booking.expected),
+        litres=litres,
+        use=use,
+        run_out=run_out,
+    )
