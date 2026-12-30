@@ -1,0 +1,329 @@
+{
+ "copied_on": "2026-11-03",
+ "months": [
+  {
+   "month": "2022-01",
+   "booked": 22834,
+   "delivered": 22834
+  },
+  {
+   "month": "2022-02",
+   "booked": 28106,
+   "delivered": 28106
+  },
+  {
+   "month": "2022-03",
+   "booked": 50372,
+   "delivered": 50372
+  },
+  {
+   "month": "2022-04",
+   "booked": 77966,
+   "delivered": 77966
+  },
+  {
+   "month": "2022-05",
+   "booked": 83920,
+   "delivered": 83920
+  },
+  {
+   "month": "2022-06",
+   "booked": 89284,
+   "delivered": 89284
+  },
+  {
+   "month": "2022-07",
+   "booked": 40865,
+   "delivered": 40865
+  },
+  {
+   "month": "2022-08",
+   "booked": 32567,
+   "delivered": 32564
+  },
+  {
+   "month": "2022-09",
+   "booked": 33059,
+   "delivered": 33052
+  },
+  {
+   "month": "2022-10",
+   "booked": 27869,
+   "delivered": 27862
+  },
+  {
+   "month": "2022-11",
+   "booked": 31511,
+   "delivered": 31507
+  },
+  {
+   "month": "2022-12",
+   "booked": null,
+   "delivered": null
+  },
+  {
+   "month": "2023-01",
+   "booked": 43707,
+   "delivered": 43703
+  },
+  {
+   "month": "2023-02",
+   "booked": 56144,
+   "delivered": 56056
+  },
+  {
+   "month": "2023-03",
+   "booked": 78677,
+   "delivered": 78551
+  },
+  {
+   "month": "2023-04",
+   "booked": 87953,
+   "delivered": 87664
+  },
+  {
+   "month": "2023-05",
+   "booked": 76107,
+   "delivered": 76107
+  },
+  {
+   "month": "2023-06",
+   "booked": 92609,
+   "delivered": 92609
+  },
+  {
+   "month": "2023-07",
+   "booked": 62535,
+   "delivered": 62535
+  },
+  {
+   "month": "2023-08",
+   "booked": 40372,
+   "delivered": 40370
+  },
+  {
+   "month": "2023-09",
+   "booked": 29477,
+   "delivered": 29477
+  },
+  {
+   "month": "2023-10",
+   "booked": 32973,
+   "delivered": 32973
+  },
+  {
+   "month": "2023-11",
+   "booked": 31235,
+   "delivered": 31234
+  },
+  {
+   "month": "2023-12",
+   "booked": 36859,
+   "delivered": 36859
+  },
+  {
+   "month": "2024-01",
+   "booked": 51994,
+   "delivered": 51981
+  },
+  {
+   "month": "2024-02",
+   "booked": 77220,
+   "delivered": 77171
+  },
+  {
+   "month": "2024-03",
+   "booked": 118804,
+   "delivered": 118434
+  },
+  {
+   "month": "2024-04",
+   "booked": 174716,
+   "delivered": 174703
+  },
+  {
+   "month": "2024-05",
+   "booked": 162802,
+   "delivered": 162788
+  },
+  {
+   "month": "2024-06",
+   "booked": 130899,
+   "delivered": 130892
+  },
+  {
+   "month": "2024-07",
+   "booked": 113795,
+   "delivered": 113793
+  },
+  {
+   "month": "2024-08",
+   "booked": 74687,
+   "delivered": 74682
+  },
+  {
+   "month": "2024-09",
+   "booked": 40312,
+   "delivered": 40309
+  },
+  {
+   "month": "2024-10",
+   "booked": 43156,
+   "delivered": 43145
+  },
+  {
+   "month": "2024-11",
+   "booked": 52214,
+   "delivered": 52209
+  },
+  {
+   "month": "2024-12",
+   "booked": 69236,
+   "delivered": 69235
+  },
+  {
+   "month": "2025-01",
+   "booked": 78285,
+   "delivered": 78285
+  },
+  {
+   "month": "2025-02",
+   "booked": 127725,
+   "delivered": 127723
+  },
+  {
+   "month": "2025-03",
+   "booked": 203085,
+   "delivered": 202210
+  },
+  {
+   "month": "2025-04",
+   "booked": 218200,
+   "delivered": 217894
+  },
+  {
+   "month": "2025-05",
+   "booked": 208389,
+   "delivered": 208387
+  },
+  {
+   "month": "2025-06",
+   "booked": 181604,
+   "delivered": 181594
+  },
+  {
+   "month": "2025-07",
+   "booked": 166655,
+   "delivered": 166655
+  },
+  {
+   "month": "2025-08",
+   "booked": 56657,
+   "delivered": 56656
+  },
+  {
+   "month": "2025-09",
+   "booked": 47080,
+   "delivered": 47073
+  },
+  {
+   "month": "2025-10",
+   "booked": 48284,
+   "delivered": 48284
+  },
+  {
+   "month": "2025-11",
+   "booked": 45589,
+   "delivered": 45308
+  },
+  {
+   "month": "2025-12",
+   "booked": 55215,
+   "delivered": 54611
+  },
+  {
+   "month": "2026-01",
+   "booked": 71833,
+   "delivered": 71398
+  },
+  {
+   "month": "2026-02",
+   "booked": 102415,
+   "delivered": 100723
+  },
+  {
+   "month": "2026-03",
+   "booked": 176258,
+   "delivered": 174201
+  },
+  {
+   "month": "2026-04",
+   "booked": 240619,
+   "delivered": 240315
+  },
+  {
+   "month": "2026-05",
+   "booked": 319106,
+   "delivered": 315019
+  },
+  {
+   "month": "2026-06",
+   "booked": 290795,
+   "delivered": 267700
+  },
+  {
+   "month": "2026-07",
+   "booked": 257769,
+   "delivered": 229944
+  },
+  {
+   "month": "2026-08",
+   "booked": 164367,
+   "delivered": 151859
+  },
+  {
+   "month": "2026-09",
+   "booked": 148887,
+   "delivered": 139357
+  },
+  {
+   "month": "2026-10",
+   "booked": 194960,
+   "delivered": 179534
+  }
+ ],
+ "sections": [
+  {
+   "name": "KONDAPUR (DIV 15)",
+   "from": "Jan 2022",
+   "to": "Jan 2026",
+   "months": 48,
+   "booked": 339508,
+   "delivered": 339397
+  },
+  {
+   "name": "KONDAPUR",
+   "from": "Feb 2026",
+   "to": "Oct 2026",
+   "months": 5,
+   "booked": 68596,
+   "delivered": 65253
+  },
+  {
+   "name": "KONDAPUR (DIV 15) (OLD)",
+   "from": "Feb 2026",
+   "to": "Oct 2026",
+   "months": 5,
+   "booked": 43217,
+   "delivered": 43217
+  },
+  {
+   "name": "KONDAPUR (NEW)",
+   "from": "Feb 2026",
+   "to": "Oct 2026",
+   "months": 3,
+   "booked": 35673,
+   "delivered": 35550
+  }
+ ]
+}
