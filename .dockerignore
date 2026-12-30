@@ -1,0 +1,8 @@
+# Only these go into the image
+*
+!app
+!website
+!requirements.txt
+website/node_modules
+website/dist
+**/__pycache__
