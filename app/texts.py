@@ -125,6 +125,27 @@ TEXTS = {
         "te": "నల్లా నీళ్లు ఎప్పటిలా వస్తే, మీ వాడకానికి అవే సరిపోతాయి.",
         "hi": "अगर नल का पानी हमेशा की तरह आए, तो वही आपके लिए काफ़ी है।",
     },
+    # The drawing in words, for screen readers (SPEC.md, D5)
+    "sump_unknown": {
+        "en": "The sump is {full} feet deep. The water level is not known.",
+        "te": "సంపు లోతు {full} అడుగులు. నీటి మట్టం తెలియదు.",
+        "hi": "टंकी {full} फीट गहरी है। पानी का स्तर पता नहीं है।",
+    },
+    "sump_level": {
+        "en": "The sump is {full} feet deep and has {feet} feet of water, about {litres} litres.",
+        "te": "సంపు లోతు {full} అడుగులు. అందులో {feet} అడుగుల నీళ్లు, అంటే సుమారు {litres} లీటర్లు ఉన్నాయి.",
+        "hi": "टंकी {full} फीट गहरी है। उसमें {feet} फीट, यानी लगभग {litres} लीटर पानी है।",
+    },
+    "sump_book_by": {
+        "en": "Book a tanker when the water is down to {feet} feet.",
+        "te": "నీళ్లు {feet} అడుగులకు తగ్గినప్పుడు ట్యాంకర్ బుక్ చేయండి.",
+        "hi": "जब पानी {feet} फीट रह जाए, तब टैंकर बुक करें।",
+    },
+    "sump_pump_stops": {
+        "en": "The pump stops at {feet} feet.",
+        "te": "{feet} అడుగుల దగ్గర పంపు ఆగిపోతుంది.",
+        "hi": "{feet} फीट पर पंप रुक जाता है।",
+    },
     # The conversation (SPEC.md, section 3)
     "right": {"en": "Is that right?", "te": "ఇది సరైనదేనా?", "hi": "क्या यह सही है?"},
     "heard_level": {
