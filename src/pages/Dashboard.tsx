@@ -32,13 +32,34 @@ export function Alerts({ compact = false }: { compact?: boolean }) {
         <span>
           <b>{t(p.low ? "low" : "safe")}</b>
           {p.low &&
-            " · " + (p.hours === 0 ? t("criticalAlert") : inTransit ? t(status(orders[0])) : t("warning"))}
+            (!compact || p.best || inTransit || p.hours === 0) &&
+            " · " +
+              (p.hours === 0
+                ? t("criticalAlert")
+                : inTransit
+                  ? t(status(orders[0]))
+                  : !p.best
+                    ? t(settings.remote ? "needsHelp" : "none")
+                    : t("warning"))}
         </span>
       </div>
+      {settings.remote && !settings.remote.home.forecast.sensor_online && (
+        <p className="warning">{t("sensorOff")}</p>
+      )}
       {!compact && p.unusual && (
         <div className="warning">
           <Gauge />
-          {t("anomaly")}
+          <div>
+            {t(settings.remote ? "alertCount" : "anomaly")}
+            {settings.remote && " · " + settings.remote.analytics.anomalies}
+            {settings.remote?.alerts.slice(0, 3).map((a, i) => (
+              <p key={i}>
+                {t(a.severity)} ·{" "}
+                {new Date(a.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST ·{" "}
+                {a.explanation} {a.recommended_action}
+              </p>
+            ))}
+          </div>
         </div>
       )}
       {!compact && orders[0]?.stage === -1 && (
@@ -52,7 +73,7 @@ export function Alerts({ compact = false }: { compact?: boolean }) {
 }
 
 function Water() {
-  const { settings: s, configure } = useDemo();
+  const { settings: s, configure, busy } = useDemo();
   const t = useT();
   const p = predict(s);
   const [level, set] = useState<number | null>(null);
@@ -99,6 +120,12 @@ function Water() {
           </div>
         </div>
       </div>
+      {s.remote && (
+        <small>
+          {t("forecast")} · {t(s.remote.home.forecast.model)} ·{" "}
+          {format(s.remote.home.forecast.next_24h_litres)} L / 24 h
+        </small>
+      )}
       <Alerts compact />
       {level !== null && (
         <Modal title={t("adjust")} close={() => set(null)}>
@@ -125,8 +152,10 @@ function Water() {
             ))}
           </div>
           <Button
+            disabled={busy}
             onClick={() => {
               configure({ water: level });
+
               set(null);
             }}
           >

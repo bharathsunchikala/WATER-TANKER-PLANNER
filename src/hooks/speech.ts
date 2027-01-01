@@ -36,16 +36,21 @@ export function useSpeech() {
   useEffect(() => () => stop(), [lang]);
   function say(text: string, language: Lang = lang) {
     stop();
-    if (!window.speechSynthesis) {
+    fail("");
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       fail("noAudio");
       return;
     }
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = locales[language];
-    speech.onerror = (e) => {
-      if (e.error !== "canceled" && e.error !== "interrupted") fail("noAudio");
-    };
-    window.speechSynthesis.speak(speech);
+    try {
+      const speech = new SpeechSynthesisUtterance(text);
+      speech.lang = locales[language];
+      speech.onerror = (e) => {
+        if (e.error !== "canceled" && e.error !== "interrupted") fail("noAudio");
+      };
+      window.speechSynthesis.speak(speech);
+    } catch {
+      fail("noAudio");
+    }
   }
   async function meter(rec: Recognition) {
     try {

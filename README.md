@@ -30,10 +30,10 @@ Open the address Vite prints, normally [127.0.0.1:5173](http://127.0.0.1:5173). 
 
 All readings, suppliers, vehicles, costs and deliveries in mock mode are fictional. No payment, login, physical sensor, API key or supplier contact is required. Emergency help gives guidance and sorts the available options by time.
 
-## How it works
+## How standalone mode works
 
 - **Prediction** uses `max(0, water − reserve) / (hourly baseline × residents / 200 + leakage)`. The simulator holds readings steady until the user updates them or a tanker arrives. Demand charts generate synthetic hourly values and aggregate them by day. Monthly costs and savings come from completed demo orders.
-- **Recommendation** filters unapproved, offline and over-budget suppliers. It picks the cheapest offer that meets the reserve deadline. When all eligible suppliers are late, the fastest appears with a warning.
+- **Recommendation** waits when reserve is more than 12 hours away or the tanker volume would exceed capacity. Otherwise it filters unapproved, offline and over-budget suppliers. It picks the cheapest offer that meets the reserve deadline. When all eligible suppliers are late, the fastest appears with a warning.
 - **Delivery** uses elapsed time and four ten-second transitions. Manual progress resets the clock for the next stage. A terminal order cannot be credited twice. Storage is capped at capacity.
 - **Speech** uses the browser's Web Speech API and speech synthesis. Recognition may use an online service provided by the browser. Microphone access needs localhost or HTTPS. Voice availability varies by browser, language and device. Text and example commands remain available. The app stores transcripts in this browser and does not retain audio.
 - **AI scope** includes browser speech recognition and rule-based intent matching, planning and anomaly alerts. There is no trained water demand model or measured accuracy claim. Explore AI describes the data needed to train and evaluate one.
@@ -48,31 +48,42 @@ All readings, suppliers, vehicles, costs and deliveries in mock mode are fiction
 | `src/utils/`, `src/types/`, `src/mocks/` | Forecast and order rules, TypeScript contracts and demo fixtures |
 | `src/store/`, `src/storage.ts` | Shared Zustand session backed by `localStorage` under `jalmitra.v1` |
 | `src/hooks/`, `src/locales/` | Microphone, speech playback and i18next translations |
-| `src/services/`, `src/api.ts`, `src/App.tsx` | Axios client and the existing FastAPI forecast interface |
+| `src/services/`, `src/types/v1.d.ts` | Typed JalMitra v1 adapter, session credentials, Axios and generated OpenAPI types |
+| `src/api.ts`, `src/App.tsx` | Legacy NeeruCast client |
 
 React Router handles navigation. Vite builds the TypeScript client. Tailwind CSS, Framer Motion and Lucide provide styling, transitions and icons. Recharts renders the analytics. React Hook Form and Zod validate the administrator settings.
 
 ## Environment and FastAPI
 
-Copy `.env.example` to `.env.local` to change modes, then restart Vite or rebuild. Vite embeds these values in the client. Keep credentials on the server.
+Use Node 24, Python 3.14 and separate terminals in the two repositories. Install once with `npm ci` in this folder. The following examples use PowerShell. Vite embeds the frontend variables at build time. To keep them between runs use `.env.local`. Never put credentials in Vite variables.
 
-```dotenv
-VITE_DATA_MODE=mock
-VITE_API_BASE_URL=http://localhost:8000
+**Backend** — run from the backend root. Skip venv creation if it exists. First startup trains missing models and runs Alembic on the SQLite database. The example uses port 8134 so it can coexist with an existing service on 8000.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8134 --no-access-log
 ```
 
-- `mock` is the standalone portfolio experience. It makes no requests to the project backend.
-- `api` opens the existing FastAPI client. It supports server forecasts, message confirmation, committee previews, historical data and building reports. Server errors show a retry or error state. The sibling backend has its own demo building, units and rules. It exposes no JalMitra supplier, dispatch or IoT endpoints. Those workflows run in mock mode.
+**Connected frontend** — run from the frontend root and open [JalMitra](http://127.0.0.1:5173). Vite proxies `/api` in development. The default proxy target is port 8000. Use an origin or a base ending in `/api/v1`. [Health](http://127.0.0.1:8134/api/v1/health) and [OpenAPI](http://127.0.0.1:8134/api/v1/openapi.json) should return JSON.
 
-For API mode, follow the Python setup in the sibling `water tanker planner #backend` folder and start its server there.
-
-```sh
-python -m uvicorn app.api:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```powershell
+$env:VITE_DATA_MODE = "api"
+$env:VITE_API_BASE_URL = "http://127.0.0.1:8134"
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-During development Vite proxies `/api` to the configured address. For a production API build behind the same origin, set `VITE_API_BASE_URL=/` and forward `/api` to FastAPI. Cross-origin deployments require a server configured to allow the frontend origin.
+| Mode | What to expect |
+| --- | --- |
+| `mock` (default) | Standalone, localStorage, simulated usage charts, configurable supplier and budget rules. No project API traffic. |
+| `api` | Same dashboard with private FastAPI demo data. Session and supplier credentials stay in sessionStorage for this tab, with a memory fallback. Reload rehydrates orders and readings. Role and chat are temporary. Reset rotates credentials and keeps language and theme. |
+| `legacy` | Original NeeruCast forecasts, messages, committee, building and historical data screens. Run `python -m tools.run_demo` from the activated backend environment for a combined legacy demo. |
+
+In connected mode, switch **IoT simulator → ML forecast → Save changes** to plan using the trained demand curve. **Explore AI** shows an ML preview even under fixed-rate planning. Use **Advance one hour** to populate consumption history. Administration shows session totals and the latest 168 recorded hours. The API fixes supplier settings, capacity, reserve and budget. Diagnostics may be in English. Voice sends the transcript to FastAPI for interpretation. Review readings and orders before submitting. A quote lasts ten minutes. Only quoted suppliers qualify. Delivery advances through pending, accepted, on the way and delivered at ten-second intervals while the demo is open. A rejected order requires another confirmation. If a confirmation response is lost, retry the same booking or refresh status. An expired session requires an explicit restart.
 
 ## Checks
+
+[Integration report and test results](docs/integration-report.md)
 
 ```sh
 npm run typecheck
@@ -88,11 +99,23 @@ npm run test:browser
 npm run test:browser -- --record
 ```
 
-The Playwright checks cover 1440, 768 and 390 px widths. The optional recording flag refreshes the three caretaker screenshots. Set `DEMO_URL` for a different server. Run `node tools/browser_check.cjs` against a fresh API build and server for the forecast flow. That check defaults to port 8000. In GitHub Actions, `BACKEND_REPOSITORY` can point to the public backend repository in `owner/repo` format to include this additional check.
+Run `npm run test:journeys` against mock mode and `npm run test:journeys -- --api` against a connected site. Set `DEMO_URL` to its frontend URL. Defaults are port 5173 for mock and 8000 for API. If the backend is on a separate origin without a proxy, set `API_URL` for the session-invalidation check. Both runs cover eight journeys at 1440 and 390 px using Chromium. Speech events and playback are stubbed. The mock test confirms operation offline. The connected test drops a real booking response after the server commits and checks that the retry reuses its key. The original mock browser suite adds 768 px. Set `BACKEND_REPOSITORY` in GitHub Actions to include OpenAPI comparison, connected tests and `tools/browser_check.cjs` for the legacy UI.
 
 ## Deploy the static demo
 
 Build with `VITE_DATA_MODE=mock`. Publish the contents of `dist/` at the site root on a static HTTPS host. Configure an SPA fallback so refreshing paths such as `/track` or `/sim` returns `index.html`. A Netlify-style redirect file is included. Each visitor's browser owns its demo state.
+
+## Deploy with FastAPI
+
+For a combined site, build here first. Then set `FRONTEND_DIR` in the backend process to the absolute frontend repository root containing `dist` and start `app.main:app`. The two local sibling folder names are detected automatically. Restart FastAPI if it was started before the first build.
+
+```powershell
+$env:VITE_DATA_MODE = "api"
+$env:VITE_API_BASE_URL = "/"
+npm.cmd run build
+```
+
+Alternatively deploy `dist/` on an HTTPS static host. Forward `/api/v1/*` unchanged to the backend before the SPA fallback, or build with a separate HTTPS backend origin and allow the exact website origin in `JALMITRA_ORIGINS`. See backend `docs/deployment.md` for the Docker image, persistent storage and public exposure limits.
 
 ## Credits
 

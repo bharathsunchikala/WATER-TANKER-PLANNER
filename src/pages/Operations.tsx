@@ -1,3 +1,4 @@
+import type { Schema } from "../types";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -15,8 +16,9 @@ import { Alerts } from "./Dashboard";
 
 export function Supplier() {
   const t = useT();
-  const { orders, advance, settings, configure } = useDemo();
+  const { orders, advance, settings, configure, busy } = useDemo();
   const o = orders[0];
+  const replacement = o?.stage === -1 ? predict(settings).best : undefined;
   const completed = orders.filter((x) => x.stage === 4);
   return (
     <div className="stack">
@@ -34,11 +36,22 @@ export function Supplier() {
           <>
             <OrderLink order={o} />
             <div className="row">
-              <Button onClick={() => advance("next", o.id)}>
+              <Button
+                disabled={
+                  busy ||
+                  (!!settings.remote && o.stage === 3 && settings.water + o.litres > settings.capacity)
+                }
+                onClick={() => advance("next", o.id)}
+              >
                 {t(o.stage === 0 ? "accept" : "nextStep")}
               </Button>
+              {settings.remote && o.stage === 3 && settings.water + o.litres > settings.capacity && (
+                <Link to="/sim" className="link">
+                  {t("insufficient storage")} · {t("sim")}
+                </Link>
+              )}
               {o.stage === 0 && (
-                <Button variant="danger" onClick={() => advance("reject", o.id)}>
+                <Button variant="danger" disabled={busy} onClick={() => advance("reject", o.id)}>
                   {t("reject")}
                 </Button>
               )}
@@ -46,6 +59,11 @@ export function Supplier() {
           </>
         ) : (
           <p>
+            {replacement && (
+              <span className="note">
+                {t("rejected")} · {t("recommended")} · {replacement.name} · {money(replacement.price)}
+              </span>
+            )}
             {t("noOrder")} ·{" "}
             <Link className="link" to="/book">
               {t("book")}
@@ -55,24 +73,28 @@ export function Supplier() {
       </section>
       <section className="card stack">
         <h2>{t("fleet")}</h2>
-        {suppliers.map((v) => {
+        {predict(settings).offers.map((v) => {
           const offline = settings.offline.includes(v.name);
           return (
             <label className="between" key={v.name}>
               {v.name}
               <span className="row">
                 {t(offline ? "offline" : "open")}
-                <input
-                  type="checkbox"
-                  checked={!offline}
-                  onChange={() =>
-                    configure({
-                      offline: offline
-                        ? settings.offline.filter((name) => name !== v.name)
-                        : [...settings.offline, v.name],
-                    })
-                  }
-                />
+                {settings.remote ? (
+                  money(v.price)
+                ) : (
+                  <input
+                    type="checkbox"
+                    checked={!offline}
+                    onChange={() =>
+                      configure({
+                        offline: offline
+                          ? settings.offline.filter((name) => name !== v.name)
+                          : [...settings.offline, v.name],
+                      })
+                    }
+                  />
+                )}
               </span>
             </label>
           );
@@ -86,6 +108,88 @@ export function Supplier() {
   );
 }
 
+const events: [string, Schema["Simulation"]][] = [
+  ["normal", { scenario: "normal" }],
+  ["summer", { scenario: "summer" }],
+  ["critical", { scenario: "low_water" }],
+  ["leakage", { scenario: "leakage" }],
+  ["highDemand", { scenario: "high_demand" }],
+  ["consume", { scenario: "consume", hours: 1 }],
+  ["supply", { scenario: "municipal_supply", supply_litres: 1000 }],
+  ["sensor", { scenario: "sensor_failure" }],
+];
+
+function LiveControls() {
+  const t = useT();
+  const { settings: s, simulate, busy, orders, advance } = useDemo();
+  const [level, adjust] = useState(s.water);
+  const [residents, occupancy] = useState(s.residents);
+  const [mode, change] = useState(s.remote!.home.forecast.mode);
+  return (
+    <div className="stack">
+      <p className="note">
+        {t("forecast")} · {t(s.remote!.home.forecast.model)} · {t("time")} {short(predict(s).hours)} {t("hours")}
+      </p>
+      <div className="chips">
+        {events.map(([label, body]) => (
+          <Button
+            key={label}
+            variant="soft"
+            disabled={busy || (body.supply_litres ?? 0) + s.water > s.capacity}
+            onClick={() => simulate(body)}
+          >
+            {t(label)}
+          </Button>
+        ))}
+        <Button
+          variant="danger"
+          disabled={busy || orders[0]?.stage !== 0}
+          onClick={() => advance("reject", orders[0].id)}
+        >
+          {t("rejection")}
+        </Button>
+      </div>
+      <label>
+        {t("available")} · {format(level)} L
+        <input
+          type="range"
+          min="0"
+          max={s.capacity}
+          value={level}
+          onChange={(e) => adjust(+e.target.value)}
+        />
+      </label>
+      <label>
+        {t("residents")} · {residents}
+        <input
+          type="range"
+          min="1"
+          max="500"
+          value={residents}
+          onChange={(e) => occupancy(+e.target.value)}
+        />
+      </label>
+      <div className="chips">
+        {(["demo", "ml"] as const).map((m) => (
+          <Button
+            key={m}
+            variant={mode === m ? "default" : "outline"}
+            aria-pressed={mode === m}
+            onClick={() => change(m)}
+          >
+            {t(m === "demo" ? "fixed" : "trained")}
+          </Button>
+        ))}
+      </div>
+      <Button
+        disabled={busy}
+        onClick={() => simulate({ scenario: "manual", available_litres: level, residents, mode })}
+      >
+        {t("save")}
+      </Button>
+    </div>
+  );
+}
 export function Simulator() {
   const t = useT();
   const { configure, settings: s, advance, orders } = useDemo();
@@ -105,42 +209,48 @@ export function Simulator() {
           <SlidersHorizontal />
           {t("readings")}
         </h2>
-        <div className="chips">
-          {(Object.keys(scenarios) as (keyof typeof scenarios)[]).map((k) => (
-            <Button
-              variant="soft"
-              key={k}
-              onClick={() => {
-                if (k === "rejection" && orders[0]?.stage === 0) advance("reject", orders[0].id);
-                else configure({ ...defaults, ...scenarios[k] });
-              }}
-            >
-              {t(k)}
-            </Button>
-          ))}
-        </div>
-        <div className="simGrid">
-          <div className="stack">
-            {fields.map(([key, min, max, step, unit]) => (
-              <label key={key}>
-                <span className="between">
-                  {t(key === "water" ? "available" : key === "rate" ? "baseUse" : key)}
-                  <b>
-                    {format(s[key])} {unit}
-                  </b>
-                </span>
-                <input
-                  aria-label={t(key === "water" ? "available" : key === "rate" ? "baseUse" : key)}
-                  type="range"
-                  value={s[key]}
-                  min={min}
-                  max={max}
-                  step={step}
-                  onChange={(e) => configure({ [key]: +e.target.value })}
-                />
-              </label>
+        {!s.remote && (
+          <div className="chips">
+            {(Object.keys(scenarios) as (keyof typeof scenarios)[]).map((k) => (
+              <Button
+                variant="soft"
+                key={k}
+                onClick={() => {
+                  if (k === "rejection" && orders[0]?.stage === 0) advance("reject", orders[0].id);
+                  else configure({ ...defaults, ...scenarios[k] });
+                }}
+              >
+                {t(k)}
+              </Button>
             ))}
           </div>
+        )}
+        <div className="simGrid">
+          {s.remote ? (
+            <LiveControls key={[s.water, s.residents, s.remote.home.forecast.mode].join("-")} />
+          ) : (
+            <div className="stack">
+              {fields.map(([key, min, max, step, unit]) => (
+                <label key={key}>
+                  <span className="between">
+                    {t(key === "water" ? "available" : key === "rate" ? "baseUse" : key)}
+                    <b>
+                      {format(s[key])} {unit}
+                    </b>
+                  </span>
+                  <input
+                    aria-label={t(key === "water" ? "available" : key === "rate" ? "baseUse" : key)}
+                    type="range"
+                    value={s[key]}
+                    min={min}
+                    max={max}
+                    step={step}
+                    onChange={(e) => configure({ [key]: +e.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
           <div className="stack items-center">
             <Tank percent={p.percent} />
             <strong>
@@ -149,7 +259,7 @@ export function Simulator() {
             <p>
               {t("rate")} · {format(p.usage)} L/h
             </p>
-            <p>{p.best ? p.best.name + " · " + money(p.best.price) : t("none")}</p>
+            <p>{p.best ? p.best.name + " · " + money(p.best.price) : t(p.wait ? "sufficient" : "none")}</p>
             <Button asChild>
               <Link to="/book">{t("book")}</Link>
             </Button>
@@ -160,6 +270,8 @@ export function Simulator() {
     </div>
   );
 }
+// Keep validation compatible with a script policy that disallows eval.
+z.config({ jitless: true });
 const schema = z
   .object({
     capacity: z.number().int().min(5000).max(60000),

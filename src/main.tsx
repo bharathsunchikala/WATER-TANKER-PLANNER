@@ -4,8 +4,8 @@ import { Boundary } from "./components/Boundary";
 
 const mode = import.meta.env.VITE_DATA_MODE || "mock";
 const App = lazy(async () => {
-  if (mode === "api") return { default: (await import("./App")).App };
-  if (mode !== "mock") throw Error("Invalid VITE_DATA_MODE");
+  if (mode === "legacy") return { default: (await import("./App")).App };
+  if (mode !== "mock" && mode !== "api") throw Error("Invalid VITE_DATA_MODE");
   return import("./layouts/Workspace");
 });
 createRoot(document.getElementById("root")!).render(

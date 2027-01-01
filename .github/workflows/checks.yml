@@ -26,6 +26,7 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 5173 --strictPort &
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/
           npm run test:browser
+          npm run test:journeys
       - name: Build the FastAPI client
         if: vars.BACKEND_REPOSITORY != ''
         run: VITE_DATA_MODE=api VITE_API_BASE_URL=/ npm run build
@@ -44,11 +45,21 @@ jobs:
         working-directory: backend
         run: |
           pip install -r requirements.txt
-          FRONTEND_DIR="$GITHUB_WORKSPACE" python -m tools.run_demo --skip-build &
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/health
+          python -m scripts.export_openapi
+          python -c 'import json, pathlib; read=lambda p: json.loads(pathlib.Path(p).read_text(encoding="utf-8")); assert read("docs/openapi.v1.json")==read("../docs/openapi.v1.json")'
+          FRONTEND_DIR="$GITHUB_WORKSPACE" python -m uvicorn app.main:app --no-access-log &
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/api/v1/health
+      - name: Exercise JalMitra and build the legacy forecast client
+        if: vars.BACKEND_REPOSITORY != ''
+        run: |
+          npm run test:journeys -- --api
+          VITE_DATA_MODE=legacy VITE_API_BASE_URL=/ npm run build
+          cd backend
+          FRONTEND_DIR="$GITHUB_WORKSPACE" python -m tools.run_demo --skip-build --port 8001 &
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/api/health
       - name: Exercise the demo in Chromium on phone and desktop
         if: vars.BACKEND_REPOSITORY != ''
-        run: node tools/browser_check.cjs
+        run: DEMO_URL=http://127.0.0.1:8001 node tools/browser_check.cjs
 
   secret-scan:
     runs-on: ubuntu-latest

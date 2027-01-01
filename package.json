@@ -7,6 +7,7 @@
     "test": "node --test tools/tanker_data.test.js src/tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "test:browser": "node tools/demo_check.cjs",
+    "test:journeys": "node tools/journeys.cjs",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

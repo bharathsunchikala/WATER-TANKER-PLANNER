@@ -52,6 +52,11 @@ async function check(browser, width) {
   await button("50%").click();
   await button("Save changes").click();
   await page.getByText("10,000 L", { exact: true }).waitFor();
+  await page.getByText(/No tanker needed/).waitFor();
+  assert.equal(await button("Book tanker").count(), 0);
+  await button("Adjust level").click();
+  await page.getByRole("slider").fill("6000");
+  await button("Save changes").click();
   await book();
   await fit();
   await role("supplier");
@@ -63,10 +68,10 @@ async function check(browser, width) {
   await role("supplier");
   await button("Accept booking").click();
   for (let j = 0; j < 3; j++) await button("Advance delivery").click();
-  assert.equal((await state()).settings.water, 15000);
+  assert.equal((await state()).settings.water, 11000);
   await page.reload();
   await page.locator(".stats").waitFor();
-  assert.equal((await state()).settings.water, 15000);
+  assert.equal((await state()).settings.water, 11000);
   assert.equal((await state()).orders.length, 2);
   await role("admin");
   await button("Last 30 days").click();
@@ -76,6 +81,9 @@ async function check(browser, width) {
   await button("Save changes").click();
   await page.getByText("Changes saved").waitFor();
   await role("caretaker");
+  await button("Adjust level").click();
+  await button("25%").click();
+  await button("Save changes").click();
   await page.getByText(/No eligible supplier/).waitFor();
   await open("/sim");
   await button("Unexpected leak").click();

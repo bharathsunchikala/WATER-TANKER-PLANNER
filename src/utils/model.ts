@@ -1,26 +1,46 @@
-import type { Settings, Order } from "../types/index.ts";
+import type { Settings, Order, Schema, Vendor } from "../types/index.ts";
 import { suppliers } from "../mocks/data.ts";
 
 export const format = (n: number) => Math.round(n).toLocaleString("en-IN");
 export const money = (n: number) => "₹" + format(n);
 export const short = (n: number) => Number(n.toFixed(1));
 export const stepTime = 10000;
+export function vendor(quote: Schema["Option"]): Vendor {
+  return {
+    quote,
+    name: quote.name,
+    price: quote.price_paise / 100,
+    hours: quote.delivery_minutes / 60,
+    litres: quote.litres,
+    driver: "",
+    vehicle: "",
+  };
+}
+
 export function predict(s: Settings) {
-  const usage = (s.rate * s.residents) / 200 + s.leak;
-  const hours = Math.max(0, (s.water - s.reserve) / usage);
+  const live = s.remote;
+  const usage = live?.home.forecast.next_hour_litres ?? (s.rate * s.residents) / 200 + s.leak;
+  const hours = live?.home.forecast.hours_to_reserve ?? Math.max(0, (s.water - s.reserve) / usage);
   const percent = (100 * s.water) / s.capacity;
-  const offers = suppliers.map((v) => {
+  const offers = (live ? live.recommendation.suppliers.map(vendor) : suppliers).map((v) => {
     const eta = v.hours + s.delay;
     const available = s.approved.includes(v.name) && !s.offline.includes(v.name);
     return { ...v, hours: eta, available, onTime: eta <= hours, affordable: v.price <= s.budget };
   });
-  const eligible = offers.filter((v) => v.available && v.affordable);
+  const eligible = offers.filter((v) => v.available && v.affordable && (!live || v.quote?.quote_id));
+  const wait = live
+    ? live.recommendation.decision === "wait"
+    : hours > 12 || offers.every((v) => s.water + v.litres > s.capacity);
   const cheapest = eligible.slice().sort((a, b) => a.price - b.price)[0];
-  const best =
-    eligible.filter((v) => v.onTime).sort((a, b) => a.price - b.price)[0] ??
-    eligible.sort((a, b) => a.hours - b.hours || a.price - b.price)[0];
+  const best = wait
+    ? undefined
+    : live
+      ? eligible.find((v) => v.quote?.quote_id === live.recommendation.recommended_quote_id)
+      : (eligible.filter((v) => v.onTime).sort((a, b) => a.price - b.price)[0] ??
+        eligible.sort((a, b) => a.hours - b.hours || a.price - b.price)[0]);
   const saving = (price: number) => Math.max(0, ...eligible.map((o) => o.price - price));
   return {
+    wait,
     usage,
     hours,
     percent,
@@ -28,8 +48,8 @@ export function predict(s: Settings) {
     best,
     cheapest,
     saving,
-    low: percent <= s.threshold || hours <= 8,
-    unusual: s.leak > 0 || usage > 650,
+    low: (!wait && percent <= s.threshold) || hours <= 8,
+    unusual: live ? live.alerts.length > 0 : s.leak > 0 || usage > 650,
   };
 }
 

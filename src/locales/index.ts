@@ -4,6 +4,50 @@ import type { Lang } from "../types";
 
 export const languages = { en: "English", te: "తెలుగు", hi: "हिन्दी" };
 const copy = `
+network|Connection lost. Check your connection and try again.|కనెక్షన్ పోయింది. మళ్లీ ప్రయత్నించండి.|कनेक्शन टूट गया। फिर कोशिश करें।
+expired|Your demo session expired.|డెమో సమయం ముగిసింది.|डेमो सत्र समाप्त हो गया।
+restart|Start a new demo|కొత్త డెమో ప్రారంభించు|नया डेमो शुरू करें
+refresh|Refresh status|స్థితిని తనిఖీ చేయి|स्थिति फिर देखें
+retryBooking|Retry same booking|అదే బుకింగ్ మళ్లీ ప్రయత్నించు|वही बुकिंग फिर आज़माएँ
+conflict|Update declined. Refresh before trying again.|మళ్లీ ప్రయత్నించే ముందు స్థితిని తనిఖీ చేయండి.|फिर कोशिश करने से पहले स्थिति देखें।
+loading|Updating demo…|మారుస్తున్నాం…|अपडेट हो रहा है…
+sufficient|No tanker needed now. Check again when the reserve is within 12 hours and there is room to refill.|ఇప్పుడు ట్యాంకర్ అవసరం లేదు. నిల్వకు 12 గంటల లోపు ఉన్నప్పుడు ఖాళీ చూసి ప్రయత్నించండి.|अभी टैंकर की ज़रूरत नहीं है। रिज़र्व तक 12 घंटे से कम समय और टंकी में जगह होने पर फिर देखें।
+expires|Quote valid until|ధర చెల్లుబాటు|भाव मान्य है
+refreshQuotes|Refresh expired quotes|కొత్త ధరలు చూడు|नए भाव देखें
+needsHelp|No eligible tanker can arrive in time. Contact the administrator.|సమయానికి ట్యాంకర్ రాదు. నిర్వాహకుడిని సంప్రదించండి.|समय पर टैंकर उपलब्ध नहीं है। प्रशासक से संपर्क करें।
+cancelled|Booking cancelled|బుకింగ్ రద్దయింది|बुकिंग रद्द हुई
+sensorOff|Sensor offline. Verify the reading manually.|సెన్సార్ ఆఫ్‌లో ఉంది. స్థాయి తనిఖీ చేయండి.|सेंसर बंद है। स्तर की जाँच करें।
+sensor offline|Sensor offline|సెన్సార్ ఆఫ్‌లో ఉంది|सेंसर बंद है
+unavailable|Unavailable|అందుబాటులో లేదు|अनुपलब्ध
+unsuitable water|Unsuitable water|పనికిరాని నీరు|अनुपयुक्त पानी
+reliability below 90%|Reliability below 90%|నమ్మకం 90% కంటే తక్కువ|विश्वसनीयता 90% से कम
+insufficient storage|Insufficient tank space|ట్యాంకులో స్థలం లేదు|टंकी में जगह नहीं
+over budget|Over budget|బడ్జెట్ మించింది|बजट से अधिक
+arrives after reserve|Arrives after reserve|నిల్వ తర్వాత వస్తుంది|रिज़र्व के बाद पहुँचेगा
+high|High|అధికం|गंभीर
+medium|Medium|మధ్యస్థం|मध्यम
+highDemand|High water demand|అధిక నీటి వాడకం|ज़्यादा खपत
+consume|Advance one hour|ఒక గంట ముందుకు|एक घंटा आगे
+supply|Add 1,000 L|1,000 L చేర్చు|1,000 L जोड़ें
+sensor|Sensor failure|సెన్సార్ వైఫల్యం|सेंसर विफलता
+fixed|Fixed rate|స్థిర వాడకం|स्थिर दर
+trained|ML forecast|ML అంచనా|ML अनुमान
+sessionUse|Session consumption|మొత్తం వాడకం|सत्र की खपत
+sessionSpent|Session expenditure|మొత్తం ఖర్చు|सत्र का खर्च
+alertCount|Recorded anomalies|అసాధారణ ఘటనలు|असामान्य घटनाएँ
+tomorrow|Next 24 hours|రాబోయే 24 గంటలు|अगले 24 घंटे
+lastDay|Last 24 hours|గత 24 గంటలు|पिछले 24 घंटे
+emptyUsage|Advance time in the simulator to see recorded consumption.|వాడకం చూడడానికి సిమ్యులేటర్‌లో సమయం ముందుకు జరపండి.|खपत देखने के लिए सिम्युलेटर में समय आगे बढ़ाएँ।
+mlPreview|Trained on synthetic readings. Choose ML in the simulator to use this forecast for planning.|కృత్రిమ డేటాతో శిక్షణ ఇచ్చాం. అంచనా కోసం సిమ్యులేటర్‌లో ML ఎంచుకోండి.|कृत्रिम डेटा पर प्रशिक्षित। योजना के लिए सिम्युलेटर में ML चुनें।
+serverSpeech|Your browser may use an online speech service. FastAPI interprets the transcript in English, Hindi or Telugu. Review each booking before confirming.|బ్రౌజర్ ఆన్‌లైన్ సేవ వాడవచ్చు. FastAPI తెలుగు, హిందీ, ఇంగ్లీష్ ఆదేశాలు చదువుతుంది. బుకింగ్ తనిఖీ చేసి నిర్ధారించండి.|ब्राउज़र ऑनलाइन सेवा इस्तेमाल कर सकता है। FastAPI हिंदी, अंग्रेज़ी और तेलुगु समझता है। पुष्टि से पहले बुकिंग जाँचें।
+serverAnomaly|An isolation forest and usage thresholds flag unexpected readings. Check alerts in the administrator dashboard.|అసాధారణ వాడకం కోసం మోడల్, పరిమితులు వాడతాం. హెచ్చరికలు నిర్వాహక డాష్‌బోర్డ్‌లో చూడండి.|मॉडल और खपत की सीमाएँ असामान्य रीडिंग पहचानती हैं। प्रशासक डैशबोर्ड में चेतावनियाँ देखें।
+fixed_rate|Fixed rate|స్థిర వాడకం|स्थिर दर
+gradient_boosting|Gradient boosting|గ్రేడియంట్ బూస్టింగ్|ग्रेडिएंट बूस्टिंग
+random_forest|Random forest|రాండమ్ ఫారెస్ట్|रैंडम फ़ॉरेस्ट
+linear_regression|Linear regression|లీనియర్ రిగ్రెషన్|लीनियर रिग्रेशन
+historical_mean|Historical mean|గత సగటు|ऐतिहासिक औसत
+reliability|Reliability|విశ్వసనీయత|विश्वसनीयता
+bookBy|Book by (simulated time)|బుక్ చేయాల్సిన సమయం (డెమో)|बुकिंग की समय सीमा (डेमो)
 workspace|Workspace|కార్యస్థలం|कार्यस्थल
 light|Light mode|లైట్ మోడ్|लाइट मोड
 dark|Dark mode|డార్క్ మోడ్|डार्क मोड
@@ -133,7 +177,7 @@ next|Next|తదుపరి|आगे
 close|Close|మూసివేయి|बंद करें
 tourLevel|Demo Heights starts with 5,000 litres. At 500 litres per hour, that gives you eight hours before reaching reserve.|డెమో హైట్స్‌లో మొదట 5,000 లీటర్లు ఉంటాయి. గంటకు 500 లీటర్లు వాడితే నిల్వ స్థాయికి ఎనిమిది గంటలు పడుతుంది.|डेमो हाइट्स में शुरुआत में 5,000 लीटर हैं। हर घंटे 500 लीटर की खपत पर रिज़र्व तक आठ घंटे हैं।
 tourVoice|Use the microphone, type a command or choose an example to find a tanker.|మైక్ వాడండి, టైప్ చేయండి లేదా ఉదాహరణను ఎంచుకొని ట్యాంకర్ వెతకండి.|टैंकर खोजने के लिए बोलें, लिखें या उदाहरण चुनें।
-tourBook|Compare prices and arrival times. Confirm a simulated order to start a 40-second delivery.|ధరలు, సమయాలు పోల్చండి. బుకింగ్ నిర్ధారిస్తే 40 సెకన్ల డెమో డెలివరీ మొదలవుతుంది.|दाम और समय की तुलना करें। पुष्टि के बाद 40 सेकंड की डेमो डिलीवरी शुरू होगी।
+tourBook|Compare prices and arrival times. Confirm a simulated order to start tracking delivery.|ధరలు, సమయాలు పోల్చండి. బుకింగ్ నిర్ధారించి డెలివరీ స్థితి చూడండి.|दाम और समय की तुलना करें। पुष्टि के बाद डिलीवरी ट्रैक करें।
 tourTrack|Watch the truck move or advance it manually. Use the role menu at the top to manage deliveries or review analytics.|ట్యాంకర్ చూడండి లేదా దశ మార్చండి. పైన పాత్ర మార్చి డెలివరీ, విశ్లేషణ చూడండి.|टैंकर देखें या अगला चरण चुनें। ऊपर भूमिका बदलकर डिलीवरी और आँकड़े देखें।
 aboutIntro|JalMitra helps apartment teams in Hyderabad choose when to order water and which delivery fits their budget. Demo Heights is a fictional community of 50 flats in Madhapur.|హైదరాబాద్ అపార్ట్‌మెంట్లలో ఎప్పుడు నీరు తెప్పించాలో, బడ్జెట్‌లో ఏ ట్యాంకర్ ఎంచుకోవాలో జలమిత్ర సూచిస్తుంది. డెమో హైట్స్ మాదాపూర్‌లోని 50 ఫ్లాట్ల కల్పిత సముదాయం.|जलमित्र हैदराबाद में अपार्टमेंट टीमों को पानी मँगाने का समय और बजट में टैंकर चुनने में मदद करता है। डेमो हाइट्स माधापुर में 50 फ्लैट की काल्पनिक सोसाइटी है।
 aboutDemo|Confirm a demo tanker, then switch to the supplier role to dispatch it. Administrators can inspect usage and change the reserve policy. All suppliers, readings and orders are simulated.|డెమో బుకింగ్ నిర్ధారించి సరఫరాదారుగా మారి ట్యాంకర్ పంపండి. నిర్వాహకులు వినియోగం చూసి నిల్వను మార్చవచ్చు. అన్ని వివరాలు డెమో కోసమే.|डेमो बुकिंग की पुष्टि करें और आपूर्तिकर्ता बनकर टैंकर भेजें। प्रशासक खपत देख सकते हैं और रिज़र्व बदल सकते हैं। सभी विवरण काल्पनिक हैं।

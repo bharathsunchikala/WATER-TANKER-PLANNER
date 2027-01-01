@@ -24,6 +24,7 @@ import {
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { motion, MotionConfig } from "framer-motion";
 import { useDemo } from "../store/demo";
+import { connected } from "../services/jalmitra";
 import { predict } from "../utils/model";
 import { languages, useT } from "../locales";
 import { Button, Modal } from "../components/ui";
@@ -112,6 +113,7 @@ function Shell() {
     pop("tour");
   };
   const forecast = predict(settings);
+  const home = settings.remote?.home;
   const urgent = forecast.low || forecast.unusual || orders[0]?.stage === -1;
   return (
     <div className="shell">
@@ -173,12 +175,14 @@ function Shell() {
               <Building2 size={21} />
             </span>
             <div>
-              Demo Heights<small>Madhapur, Hyderabad</small>
+              {home?.name ?? "Demo Heights"}
+              <small>{home?.location ?? "Madhapur, Hyderabad"}</small>
             </div>
           </div>
           <button className="demoMode" onClick={start}>
             <i />
             {t("demo")}
+            {connected && " · API"}
           </button>
           <div className="barEnd">
             <label className="select lang">
@@ -235,8 +239,9 @@ function Shell() {
               <h1>{t(title)}</h1>
               <p>
                 <CalendarDays />
-                {new Date().toLocaleDateString(lang + "-IN", {
+                {new Date(home?.forecast.simulated_at ?? Date.now()).toLocaleDateString(lang + "-IN", {
                   weekday: "long",
+                  timeZone: "Asia/Kolkata",
                   day: "numeric",
                   month: "long",
                   year: "numeric",
@@ -284,8 +289,8 @@ function Shell() {
         <Modal title={t("reset")} close={close}>
           <p>{t("resetText")}</p>
           <Button
-            onClick={() => {
-              reset();
+            onClick={async () => {
+              if (!(await reset())) return;
               bump(version + 1);
               close();
               navigate("/");
@@ -344,11 +349,66 @@ function Shell() {
     </div>
   );
 }
+function Session() {
+  const { settings, refresh, busy, error, reset } = useDemo();
+  const t = useT();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (connected) void refresh();
+  }, [refresh]);
+  if (error)
+    return (
+      <section className="card stack recovery" role="alert">
+        <h2>{t(error.kind)}</h2>
+        {error.detail && <p>{error.detail}</p>}
+        {error.kind === "expired" ? (
+          <Button
+            onClick={async () => {
+              if (await reset(true)) navigate("/");
+            }}
+          >
+            {t("restart")}
+          </Button>
+        ) : (
+          <div className="chips">
+            {error.retry && (
+              <Button
+                onClick={async () => {
+                  if (await error.retry?.()) navigate("/track");
+                }}
+              >
+                {t("retryBooking")}
+              </Button>
+            )}
+            <Button variant={error.retry ? "outline" : "default"} onClick={() => void refresh()}>
+              {t("refresh")}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
+  if (connected && !settings.remote)
+    return (
+      <div className="card recovery" role="status">
+        {t("loading")}
+      </div>
+    );
+  return (
+    <>
+      {busy && (
+        <div role="status" className="sync">
+          {t("loading")}
+        </div>
+      )}
+      <Shell />
+    </>
+  );
+}
 export default function Workspace() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <Shell />
+        <Session />
       </BrowserRouter>
     </MotionConfig>
   );

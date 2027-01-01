@@ -5,6 +5,7 @@ import { Button, Modal } from "../components/ui";
 import { active, useDemo } from "../store/demo";
 import { useSpeech } from "../hooks/speech";
 import { useT } from "../locales";
+import { interpret, RequestError } from "../services/jalmitra";
 import { intent } from "../utils/intent";
 import { format, money, predict, short } from "../utils/model";
 import { status } from "./booking";
@@ -17,9 +18,17 @@ export function Voice({ page = false }: { page?: boolean }) {
   const [value, change] = useState("");
   const [busy, wait] = useState(false);
   const [action, go] = useState("");
-  const timer = useRef(0);
+  const turn = useRef(0);
+  const [reading, review] = useState<number | null>(null);
   const log = useRef<HTMLDivElement>(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    wait(false);
+    review(null);
+    go("");
+    return () => {
+      turn.current++;
+    };
+  }, [lang]);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [chat, open, busy]);
@@ -35,7 +44,7 @@ export function Voice({ page = false }: { page?: boolean }) {
     " " +
     t("hours") +
     ".";
-  function ask(text: string) {
+  async function ask(text: string) {
     if (!text.trim() || busy) return;
     stop();
     fail("");
@@ -43,8 +52,28 @@ export function Voice({ page = false }: { page?: boolean }) {
     change("");
     wait(true);
     go("");
-    timer.current = window.setTimeout(() => {
-      const key = intent(text);
+    const current = ++turn.current;
+    review(null);
+    text = text.trim().slice(0, 300);
+    try {
+      const result = settings.remote ? await interpret({ text, language: lang }) : null;
+      if (turn.current !== current) return;
+      const key = result
+        ? (
+            {
+              book_tanker: "book",
+              compare_prices: "cheap",
+              track_booking: "track",
+              cancel_request: "track",
+              check_water_level: "water",
+              check_remaining_time: "water",
+              report_water_level: "reading",
+              report_leakage: "leak",
+              check_consumption: "usage",
+              unknown: "unknown",
+            } as const
+          )[result.intent]
+        : intent(text);
       let reply = describe(settings);
       if (key === "book" || key === "cheap") {
         const offer = key === "cheap" ? p.cheapest : p.best;
@@ -52,6 +81,7 @@ export function Voice({ page = false }: { page?: boolean }) {
           reply = t(status(orders[0]));
           go("/track");
         } else if (settings.water === settings.capacity) reply = t("full");
+        else if (p.wait) reply = t("sufficient");
         else if (!offer) reply = t("none");
         else {
           reply =
@@ -69,17 +99,34 @@ export function Voice({ page = false }: { page?: boolean }) {
           go(key === "cheap" ? "/book?sort=price" : "/book");
         }
       } else if (key === "track") {
-        reply = orders.length ? t(status(orders[0])) + " · " + orders[0].id : t("noOrder");
+        reply = orders.length ? t(status(orders[0])) + " · " + orders[0].id.slice(0, 10) : t("noOrder");
         go("/track");
       } else if (key === "quarter" || key === "half") {
         const water = Math.round(settings.capacity / (key === "half" ? 2 : 4));
         configure({ water });
         reply = describe({ ...settings, water });
-      } else if (key === "unknown") reply = t("help");
+      } else if (key === "reading" && result) {
+        const { water_percentage, quantity_litres } = result.entities;
+        const amount =
+          water_percentage === null
+            ? quantity_litres
+            : Math.round((settings.capacity * water_percentage) / 100);
+        review(amount);
+        reply = amount === null ? t("adjust") : format(amount) + " L";
+      } else if (key === "usage") reply = format(settings.remote!.analytics.consumed_litres) + " L";
+      else if (key === "leak") reply = "";
+      else if (key === "unknown") reply = t("help");
+      if (result) reply = (result.localized_response + " " + reply).trim();
       set({ chat: [...chat.slice(-29), { question: text, reply, lang }] });
       wait(false);
       say(reply);
-    }, 350);
+    } catch (e) {
+      if (turn.current !== current) return;
+      wait(false);
+      change(text);
+      if (e instanceof RequestError && e.status === 401) void useDemo.getState().refresh();
+      else fail("network");
+    }
   }
   function trigger() {
     show(true);
@@ -95,7 +142,7 @@ export function Voice({ page = false }: { page?: boolean }) {
     >
       <input
         value={value}
-        maxLength={200}
+        maxLength={300}
         onChange={(e) => change(e.target.value)}
         placeholder={t("type")}
         aria-label={t("type")}
@@ -125,6 +172,7 @@ export function Voice({ page = false }: { page?: boolean }) {
           onClick={() => {
             stop();
             go("");
+            review(null);
             set({ chat: [] });
           }}
         >
@@ -146,6 +194,16 @@ export function Voice({ page = false }: { page?: boolean }) {
           </div>
         ))}
         {busy && <div className="animate-pulse">{t("thinking")}</div>}
+        {reading !== null && (
+          <Button
+            onClick={() => {
+              configure({ water: reading });
+              review(null);
+            }}
+          >
+            {t("save")} · {format(reading)} L
+          </Button>
+        )}
         {action && (
           <Button asChild>
             <Link to={action}>{t(action === "/track" ? "track" : "book")}</Link>
@@ -223,7 +281,7 @@ export function Voice({ page = false }: { page?: boolean }) {
           title={t("voice")}
           wide
           close={() => {
-            clearTimeout(timer.current);
+            turn.current++;
             wait(false);
             stop();
             show(false);

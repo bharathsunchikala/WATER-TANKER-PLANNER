@@ -9,18 +9,51 @@ export function Project({ about = false }: { about?: boolean }) {
   const t = useT();
   const s = useDemo((d) => d.settings);
   const p = predict(s);
-  const sections = [
-    [
-      ChartNoAxesCombined,
-      t("forecast"),
-      `(${format(s.water)} L - ${format(s.reserve)} L) / ${format(p.usage)} L/h = ${short(p.hours)} h. ${t("formula")}`,
-    ],
-    [BrainCircuit, t("ml"), t("mlInfo")],
-    [Mic, t("speech"), t("speechInfo")],
-    [Truck, t("recommended"), t("recommendInfo")],
-    [ScanLine, t("anomalyTitle"), t("anomalyInfo")],
-    [GitBranch, t("architecture"), t("architectureInfo")],
-  ] as const;
+  const live = s.remote;
+  const sections = live
+    ? ([
+        [
+          ChartNoAxesCombined,
+          t("forecast"),
+          t(live.home.forecast.model) +
+            " · " +
+            t("tomorrow") +
+            " · " +
+            format(live.home.forecast.next_24h_litres) +
+            " L",
+        ],
+        [
+          BrainCircuit,
+          t("trained"),
+          t(live.ml.model) +
+            " · " +
+            format(live.ml.next_hour_litres) +
+            " L/h · " +
+            t("time") +
+            " " +
+            short(live.ml.hours_to_reserve) +
+            " " +
+            t("hours") +
+            ". " +
+            t("mlPreview"),
+        ],
+        [Mic, t("speech"), t("serverSpeech")],
+        [Truck, t("recommended"), live.recommendation.explanation],
+        [ScanLine, t("anomalyTitle"), t("serverAnomaly")],
+        [GitBranch, t("architecture"), "React · FastAPI v1 · SQLAlchemy · Alembic · scikit-learn"],
+      ] as const)
+    : ([
+        [
+          ChartNoAxesCombined,
+          t("forecast"),
+          `(${format(s.water)} L - ${format(s.reserve)} L) / ${format(p.usage)} L/h = ${short(p.hours)} h. ${t("formula")}`,
+        ],
+        [BrainCircuit, t("ml"), t("mlInfo")],
+        [Mic, t("speech"), t("speechInfo")],
+        [Truck, t("recommended"), t("recommendInfo")],
+        [ScanLine, t("anomalyTitle"), t("anomalyInfo")],
+        [GitBranch, t("architecture"), t("architectureInfo")],
+      ] as const);
   return (
     <div className="stack">
       {about && (
@@ -31,7 +64,7 @@ export function Project({ about = false }: { about?: boolean }) {
           </h2>
           <h3>Every Drop, Intelligently Managed.</h3>
           <p>{t("aboutIntro")}</p>
-          <p>{t("aboutDemo")}</p>
+          <p>{t(live ? "demoOnly" : "aboutDemo")}</p>
           <Button asChild>
             <Link to="/explore">{t("explore")}</Link>
           </Button>

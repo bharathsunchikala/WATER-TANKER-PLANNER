@@ -21,7 +21,7 @@ import { stages } from "../mocks/data";
 import type { Order } from "../types";
 
 const tanker = "/tanker.svg";
-export const status = (o: Order) => stages[o.stage] ?? "rejected";
+export const status = (o: Order) => (o.stage === -2 ? "cancelled" : (stages[o.stage] ?? "rejected"));
 export function OrderLink({ order }: { order: Order }) {
   const t = useT();
   return (
@@ -30,7 +30,8 @@ export function OrderLink({ order }: { order: Order }) {
       <div>
         <b>{order.name}</b>
         <small>
-          {order.id} · {new Date(order.created).toLocaleDateString("en-IN")}
+          {order.id.slice(0, 10)} ·{" "}
+          {new Date(order.created).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
         </small>
       </div>
       <div className="ml-auto text-right">
@@ -43,7 +44,7 @@ export function OrderLink({ order }: { order: Order }) {
 }
 export function Offers({ compact = false, fast = false }: { compact?: boolean; fast?: boolean }) {
   const t = useT();
-  const { settings, orders, book } = useDemo();
+  const { settings, orders, book, busy, refresh } = useDemo();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const [selected, select] = useState("");
@@ -58,6 +59,15 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
   const list = compact ? (p.best ? [p.best] : []) : sorted;
   const item = list.find((v) => v.name === selected);
   const full = settings.water === settings.capacity;
+  const live = settings.remote;
+  const [expired, expire] = useState(false);
+  const expiry = live?.recommendation.suppliers.find((s) => s.expires_at)?.expires_at;
+  useEffect(() => {
+    expire(false);
+    if (!expiry) return;
+    const timer = setTimeout(() => expire(true), Math.max(0, Date.parse(expiry) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiry]);
   if (compact && inTransit)
     return (
       <section className="card stack">
@@ -86,7 +96,45 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
         )}
       </div>
       {inTransit && <OrderLink order={orders[0]} />}
-      {(!p.best || full) && <p className="noticeBox">{t(full ? "full" : "none")}</p>}
+      {live && p.best && live.home.forecast.book_by && (
+        <small>
+          {t("bookBy")} ·{" "}
+          {new Date(live.home.forecast.book_by).toLocaleString("en-IN", {
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: "Asia/Kolkata",
+          })}{" "}
+          IST
+        </small>
+      )}
+      {!inTransit && !p.best && (
+        <p className="noticeBox">
+          {t(
+            full
+              ? "full"
+              : p.wait
+                ? "sufficient"
+                : live && !live.home.forecast.sensor_online
+                  ? "sensorOff"
+                  : live
+                    ? "needsHelp"
+                    : "none",
+          )}
+        </p>
+      )}
+      {expired && (
+        <Button
+          disabled={busy}
+          onClick={() => {
+            select("");
+            void refresh();
+          }}
+        >
+          {t("refreshQuotes")}
+        </Button>
+      )}
       {list.map((v) => (
         <div className="offer" key={v.name}>
           <img className="truckArt" src={tanker} alt="" />
@@ -94,8 +142,14 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
             <div className="row flex-wrap">
               <h3>{v.name}</h3>
               <span className="rating">
-                <Star size={15} fill="#ffb423" stroke="#ffb423" />
-                {v.rating}
+                {v.quote ? (
+                  t("reliability") + " " + Math.round(v.quote.reliability * 100) + "%"
+                ) : (
+                  <>
+                    <Star size={15} fill="#ffb423" stroke="#ffb423" />
+                    {v.rating}
+                  </>
+                )}
               </span>
             </div>
             <div className="details">
@@ -112,23 +166,27 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
                 </span>
               )}
               {v === p.cheapest && !compact && <span className="match">{t("cheapest")}</span>}
-              {!compact && v.available && v.affordable && <span>{t("open")}</span>}
+              {!compact && v.available && v.affordable && (!live || v.quote?.quote_id) && (
+                <span>{t("open")}</span>
+              )}
             </div>
             <p>
-              {!v.available
-                ? t("offline")
-                : !v.affordable
-                  ? t("over")
-                  : !v.onTime
-                    ? (v === p.best ? t("fast") + " " : "") + t("late")
-                    : v === p.best
-                      ? t("reason")
-                      : t("eta") + " " + v.hours + " " + t("hours")}
+              {v.quote?.reasons.length
+                ? v.quote.reasons.map((reason) => t(reason)).join(" · ")
+                : !v.available
+                  ? t("offline")
+                  : !v.affordable
+                    ? t("over")
+                    : !v.onTime
+                      ? (v === p.best ? t("fast") + " " : "") + t("late")
+                      : v === p.best
+                        ? t("reason")
+                        : t("eta") + " " + v.hours + " " + t("hours")}
             </p>
           </div>
           <div className="price">
             <strong>{money(v.price)}</strong>
-            {v.available && v.affordable && p.saving(v.price) > 0 && (
+            {v.available && v.affordable && (!live || v.quote?.quote_id) && p.saving(v.price) > 0 && (
               <small title={t("vs")}>
                 {t("saves")} {money(p.saving(v.price))}
               </small>
@@ -138,7 +196,18 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
                 <Link to="/track">{t("track")}</Link>
               </Button>
             ) : (
-              <Button disabled={!v.available || !v.affordable || full} onClick={() => select(v.name)}>
+              <Button
+                disabled={
+                  busy ||
+                  expired ||
+                  !p.best ||
+                  !v.available ||
+                  !v.affordable ||
+                  settings.water + v.litres > settings.capacity ||
+                  (!!live && !v.quote?.quote_id)
+                }
+                onClick={() => select(v.name)}
+              >
                 {t("book")}
                 <ArrowRight />
               </Button>
@@ -146,7 +215,7 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
           </div>
         </div>
       ))}
-      {item && (
+      {item && !expired && !inTransit && (
         <Modal title={t("review")} close={() => select("")}>
           <div className="note">{t("demoOnly")}</div>
           {p.saving(item.price) > 0 && (
@@ -155,7 +224,10 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
             </small>
           )}
           {[
-            [t("address"), "Demo Heights, Madhapur, Hyderabad"],
+            [
+              t("address"),
+              live ? live.home.name + ", " + live.home.location : "Demo Heights, Madhapur, Hyderabad",
+            ],
             [t("supplier"), item.name],
             [t("quantity"), format(item.litres) + " L"],
             [t("price"), money(item.price)],
@@ -166,16 +238,21 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
               <b className="text-right">{v}</b>
             </div>
           ))}
-          {!item.onTime && <p className="warning">{t("late")}</p>}
-          {settings.water + item.litres > settings.capacity && (
-            <p>
-              {t("capacity")} · {format(settings.capacity)} L ({t("available")} +
-              {format(settings.capacity - settings.water)} L)
-            </p>
+          {item.quote?.expires_at && (
+            <div className="between">
+              <span>{t("expires")}</span>
+              <b>
+                {new Date(item.quote.expires_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
+                IST
+              </b>
+            </div>
           )}
+          {!item.onTime && <p className="warning">{t("late")}</p>}
+
           <Button
-            onClick={() => {
-              if (book(item.name)) navigate("/track");
+            disabled={busy}
+            onClick={async () => {
+              if (await book(item.name)) navigate("/track");
               select("");
             }}
           >
@@ -192,7 +269,7 @@ export function Offers({ compact = false, fast = false }: { compact?: boolean; f
 
 export function Tracking({ history = false }: { history?: boolean }) {
   const t = useT();
-  const { orders, advance } = useDemo();
+  const { orders, advance, settings, busy } = useDemo();
   const [params] = useSearchParams();
   const o = params.has("id") ? orders.find((v) => v.id === params.get("id")) : orders[0];
   const [now, tick] = useState(Date.now);
@@ -221,13 +298,18 @@ export function Tracking({ history = false }: { history?: boolean }) {
     );
   if (!o) return null;
   const fraction = Math.min(1, Math.max(0, (now - o.changed) / stepTime));
-  const pct = Math.max(0, Math.min(100, 25 * (o.stage + fraction)));
+  const live = !!settings.remote;
+  const blocked = live && o.stage === 3 && settings.water + o.litres > settings.capacity;
+  const pct = Math.max(
+    0,
+    Math.min(100, live ? (((o.stage === 3 ? 2 : o.stage) + fraction) * 100) / 3 : 25 * (o.stage + fraction)),
+  );
   return (
     <section className="card stack">
       <div className="between">
         <h2>
           <Truck />
-          {o.id}
+          <span title={o.id}>{o.id.slice(0, 10)}</span>
         </h2>
         <span className="match">{t("simulated")}</span>
       </div>
@@ -237,9 +319,9 @@ export function Tracking({ history = false }: { history?: boolean }) {
           {money(o.price)} · {format(o.litres)} L
         </b>
       </div>
-      {o.stage === -1 ? (
+      {o.stage < 0 ? (
         <>
-          <p className="warning">{t("rejected")}</p>
+          <p className="warning">{t(status(o))}</p>
           <Button asChild>
             <Link to="/book">{t("book")}</Link>
           </Button>
@@ -267,25 +349,35 @@ export function Tracking({ history = false }: { history?: boolean }) {
             <img src={tanker} style={{ left: 7 + pct * 0.86 + "%" }} alt="" />
           </div>
           <div className="between">
-            <p>
-              {o.driver} · {o.vehicle}
-            </p>
+            <p>{live ? t(status(o)) : o.driver + " · " + o.vehicle}</p>
             <b>
               {active(o)
                 ? t("eta") + " " + short((o.hours * (100 - pct)) / 100) + " " + t("hours")
                 : t("delivered")}
             </b>
           </div>
+          {blocked && (
+            <p className="warning">
+              {t("insufficient storage")} · <Link to="/sim">{t("sim")}</Link>
+            </p>
+          )}
+          {live && (o.stage === 0 || o.stage === 1) && (
+            <Button variant="outline" disabled={busy} onClick={() => advance("cancel", o.id)}>
+              {t("cancelBooking")}
+            </Button>
+          )}
           <ol className="timeline">
-            {stages.map((s, i) => (
-              <li key={s} className={i <= o.stage ? "done" : ""}>
-                <span>{i <= o.stage ? <Check /> : i + 1}</span>
-                {t(s)}
-              </li>
-            ))}
+            {stages.map((s, i) =>
+              live && i === 2 ? null : (
+                <li key={s} className={i <= o.stage ? "done" : ""}>
+                  <span>{i <= o.stage ? <Check /> : live && i > 2 ? i : i + 1}</span>
+                  {t(s)}
+                </li>
+              ),
+            )}
           </ol>
           {active(o) && (
-            <Button onClick={() => advance("next", o.id)}>
+            <Button disabled={busy || blocked} onClick={() => advance("next", o.id)}>
               {t("nextStep")} <ArrowRight />
             </Button>
           )}

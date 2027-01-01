@@ -16,7 +16,10 @@ test("reservations respect budget, approval, availability and delay", () => {
   const quote = (overrides) => predict({ ...defaults, ...overrides }).best;
   assert.equal(quote({ budget: 1000 }), undefined);
   assert.equal(quote({ approved: [] }), undefined);
-  assert.equal(quote(scenarios.normal).price, 1200);
+  assert.equal(quote({ water: 6000 }).price, 1200);
+  assert.equal(quote(scenarios.normal), undefined);
+  assert.equal(quote({ water: 7000 }).price, 1200);
+  assert.equal(quote({ water: 7001 }), undefined);
   assert.equal(quote(scenarios.rejection).price, 1700);
   assert.equal(quote({ delay: 8 }).onTime, false);
   assert.equal(quote({ water: 0 }).price, 1700);

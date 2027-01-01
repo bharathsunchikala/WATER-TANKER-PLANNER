@@ -898,6 +898,30 @@ input + small[role="alert"] {
     box-shadow: 0 0 0 8px #155eef22;
   }
 }
+.recovery {
+  margin: 12vh auto;
+  width: min(92%, 520px);
+}
+.sync {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  border-radius: 18px;
+  padding: 6px 16px;
+  color: white;
+  background: #155eef;
+  pointer-events: none;
+}
+.orderRow > div,
+.warning > div,
+.bubble,
+.stat {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .orderRow {
   padding: 16px 8px;
   border-bottom: 1px solid var(--border);
