@@ -121,7 +121,10 @@ function Shell() {
       <aside id="navigation" className={drawer ? "show" : ""}>
         <div className="brand">
           <img src="/jalmitra.svg" alt="" />
-          JalMitra <span>AI</span>
+          <div className="brandText">
+            <div>JalMitra <span>AI</span></div>
+            <small>BUILD BY SUNCHIKALA BHARATH</small>
+          </div>
           <button
             ref={dismiss}
             className="mobile ml-auto"

@@ -253,9 +253,21 @@ aside {
 .brand img {
   width: 37px;
   margin-right: 5px;
+  flex-shrink: 0;
 }
 .brand span {
   color: var(--blue);
+}
+.brandText {
+  line-height: 1.15;
+}
+.brandText small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.025em;
 }
 nav {
   padding: 0 15px;
@@ -1023,6 +1035,7 @@ input + small[role="alert"] {
   }
   .brand {
     padding: 0 19px;
+    font-size: 22px;
   }
   nav {
     padding: 0 10px;
