@@ -3,11 +3,6 @@
 .env.*
 !.env.example
 
-# Python
-__pycache__/
-.venv/
-.pytest_cache/
-
 # Website
 node_modules/
 dist/

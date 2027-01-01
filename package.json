@@ -1,0 +1,44 @@
+{
+  "name": "jalmitra-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --preserve-symlinks tools/dev.js",
+    "test": "node --test tools/tanker_data.test.js src/tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "node tools/demo_check.cjs",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.3",
+    "@hookform/resolvers": "^7.1.2",
+    "@radix-ui/react-dialog": "^1.3.8",
+    "@radix-ui/react-slot": "^1.5.6",
+    "autoprefixer": "^10.7.1",
+    "axios": "^1.23.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "framer-motion": "^15.1.0",
+    "i18next": "^27.2.17",
+    "lucide-react": "^1.98.0",
+    "postcss": "^8.5.35",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.95.0",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "tailwind-merge": "^2.6.2",
+    "tailwindcss": "^3.4.19",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "playwright": "^1.55.0",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

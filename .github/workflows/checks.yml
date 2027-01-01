@@ -1,5 +1,4 @@
-# Runs on GitHub after every upload: the tests, the website, the whole server, and a search for passwords and keys.
-name: Checks
+name: Frontend checks
 
 on:
   push:
@@ -10,43 +9,46 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  frontend:
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:18.7
-        env:
-          POSTGRES_USER: planner
-          POSTGRES_PASSWORD: only-for-this-test
-          POSTGRES_DB: planner_test
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql://planner:only-for-this-test@localhost/planner_test
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Check the standalone demo
+        run: |
+          npx vite preview --host 127.0.0.1 --port 5173 --strictPort &
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5173/
+          npm run test:browser
+      - name: Build the FastAPI client
+        if: vars.BACKEND_REPOSITORY != ''
+        run: VITE_DATA_MODE=api VITE_API_BASE_URL=/ npm run build
+      - if: vars.BACKEND_REPOSITORY != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.BACKEND_REPOSITORY }}
+          path: backend
+          persist-credentials: false
+      - if: vars.BACKEND_REPOSITORY != ''
+        uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -ra
-
-  whole-server:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Start everything, as on the real server
+      - name: Start the demo API
+        if: vars.BACKEND_REPOSITORY != ''
+        working-directory: backend
         run: |
-          sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=only-for-this-test/" .env.example > .env
-          docker compose up --detach --build --wait --wait-timeout 180
-      - name: Ask for the page, the health check and the demo
-        run: |
-          curl --fail --silent http://localhost/ | grep "<title>Water Tanker Planner</title>"
-          curl --fail --silent http://localhost/api/health | grep '"database":true'
-          curl --fail --silent --json '{"text": "sump lo 4 feet neellu unnayi"}' http://localhost/api/try/message | grep "4 feet of water"
-          docker compose exec app python -m app.setup_building --name Test --label "only a test" --litres 10000 --depth 6 --flats 10
-      - if: failure()
-        run: docker compose logs
+          pip install -r requirements.txt
+          FRONTEND_DIR="$GITHUB_WORKSPACE" python -m tools.run_demo --skip-build &
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/health
+      - name: Exercise the demo in Chromium on phone and desktop
+        if: vars.BACKEND_REPOSITORY != ''
+        run: node tools/browser_check.cjs
 
   secret-scan:
     runs-on: ubuntu-latest
